@@ -1,0 +1,17 @@
+{
+  "name": "@umbrella/rebalancer",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Cron job: bridges the AI share of fees to Hyperliquid and pulls locked profits back to Solana.",
+  "main": "dist/index.js",
+  "scripts": {
+    "build": "tsc -b",
+    "start": "node dist/index.js"
+  },
+  "dependencies": {
+    "@solana/web3.js": "^1.98.0",
+    "@umbrella/chain": "0.1.0",
+    "@umbrella/core": "0.1.0"
+  }
+}

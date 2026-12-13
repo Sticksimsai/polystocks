@@ -1,0 +1,148 @@
+# Render Blueprint — one-click infra for the whole platform.
+# Secrets are declared with `sync: false`: Render asks for them on first
+# deploy and never stores them in git.
+
+envVarGroups:
+  - name: umbrella-config
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: LOG_LEVEL
+        value: info
+      - key: SOLANA_CLUSTER
+        value: mainnet
+      - key: TRADING_MODE
+        value: live
+      - key: KILL_SWITCH
+        value: "false"
+      - key: AI_TREASURY_BPS
+        value: "8000"
+      - key: SOLANA_FLOAT_BPS
+        value: "2500"
+      - key: PROFIT_LOCK_BPS
+        value: "4000"
+      - key: DRIP_MIN_INTERVAL_SEC
+        value: "20"
+      - key: DRIP_MAX_INTERVAL_SEC
+        value: "70"
+      - key: RISK_MAX_POSITION_BPS
+        value: "1000"
+      - key: RISK_MAX_LEVERAGE
+        value: "5"
+      - key: RISK_DAILY_DRAWDOWN_BPS
+        value: "1500"
+      - key: ENABLED_VENUES
+        value: hyperliquid
+      - key: USE_JITO
+        value: "true"
+      - key: BUYBACK_BURN
+        value: "true"
+      - key: AGENT_MODEL
+        value: claude-sonnet-5-5
+      - key: AGENT_INTERVAL_SEC
+        value: "90"
+      - key: REBALANCER_ENABLED
+        value: "false"
+
+  - name: umbrella-secrets
+    envVars:
+      - key: SOLANA_RPC_URL
+        sync: false
+      - key: PLATFORM_SECRET_KEY
+        sync: false
+      - key: LAUNCHLAB_PLATFORM_ID
+        sync: false
+      - key: PLATFORM_REVENUE_WALLET
+        sync: false
+      - key: HL_AGENT_PRIVATE_KEY
+        sync: false
+      - key: HL_ACCOUNT_ADDRESS
+        sync: false
+
+services:
+  - type: web
+    name: umbrella-api
+    runtime: node
+    region: frankfurt
+    plan: starter
+    buildCommand: npm ci && npm run build
+    startCommand: node services/api/dist/index.js
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - fromGroup: umbrella-config
+      - key: DATABASE_URL
+        fromDatabase:
+          name: umbrella-db
+          property: connectionString
+      - key: CORS_ORIGINS
+        value: "*"
+      - key: ADMIN_TOKEN
+        generateValue: true
+
+  # Holds the platform + HL agent keys. Claims fees, executes, buys back.
+  - type: worker
+    name: umbrella-engine
+    runtime: node
+    region: frankfurt
+    plan: starter
+    buildCommand: npm ci && npm run build
+    startCommand: node services/engine/dist/index.js
+    autoDeploy: true
+    envVars:
+      - fromGroup: umbrella-config
+      - fromGroup: umbrella-secrets
+      - key: DATABASE_URL
+        fromDatabase:
+          name: umbrella-db
+          property: connectionString
+
+  # The AI. Holds only the Anthropic key — no wallet keys at all.
+  - type: worker
+    name: umbrella-agent
+    runtime: node
+    region: frankfurt
+    plan: starter
+    buildCommand: npm ci && npm run build
+    startCommand: node services/agent/dist/index.js
+    autoDeploy: true
+    envVars:
+      - fromGroup: umbrella-config
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: DATABASE_URL
+        fromDatabase:
+          name: umbrella-db
+          property: connectionString
+
+  # Solana <-> Hyperliquid bridging. Disabled until bridge addresses are verified.
+  - type: cron
+    name: umbrella-rebalancer
+    runtime: node
+    region: frankfurt
+    plan: starter
+    schedule: "*/10 * * * *"
+    buildCommand: npm ci && npm run build
+    startCommand: node services/rebalancer/dist/index.js
+    envVars:
+      - fromGroup: umbrella-config
+      - fromGroup: umbrella-secrets
+      - key: HL_MASTER_PRIVATE_KEY
+        sync: false
+      - key: UNIT_SOL_DEPOSIT_ADDRESS
+        sync: false
+      - key: UNIT_SOL_WITHDRAW_ADDRESS
+        sync: false
+      - key: HL_SOL_SPOT_TOKEN
+        sync: false
+      - key: DATABASE_URL
+        fromDatabase:
+          name: umbrella-db
+          property: connectionString
+
+databases:
+  - name: umbrella-db
+    region: frankfurt
+    plan: basic-256mb
+    databaseName: umbrella
+    postgresMajorVersion: "16"

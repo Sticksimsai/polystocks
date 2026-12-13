@@ -1,0 +1,11 @@
+{
+  "files": [],
+  "references": [
+    { "path": "packages/core" },
+    { "path": "packages/chain" },
+    { "path": "services/api" },
+    { "path": "services/engine" },
+    { "path": "services/agent" },
+    { "path": "services/rebalancer" }
+  ]
+}

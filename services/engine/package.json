@@ -1,0 +1,18 @@
+{
+  "name": "@umbrella/engine",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Key-holding worker: claims fees, splits 80/20, executes risk-checked AI trades, runs buybacks.",
+  "main": "dist/index.js",
+  "scripts": {
+    "build": "tsc -b",
+    "start": "node dist/index.js"
+  },
+  "dependencies": {
+    "@solana/spl-token": "^0.4.13",
+    "@solana/web3.js": "^1.98.0",
+    "@umbrella/chain": "0.1.0",
+    "@umbrella/core": "0.1.0"
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "name": "@umbrella/api",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Public read API: subjects, treasuries, AI trade feed, buyback ticker, leaderboard.",
+  "main": "dist/index.js",
+  "scripts": {
+    "build": "tsc -b",
+    "start": "node dist/index.js"
+  },
+  "dependencies": {
+    "@fastify/cors": "^10.0.0",
+    "@fastify/rate-limit": "^10.2.0",
+    "@umbrella/core": "0.1.0",
+    "fastify": "^5.2.0"
+  }
+}

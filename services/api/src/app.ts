@@ -1,0 +1,173 @@
+import cors from "@fastify/cors";
+import rateLimit from "@fastify/rate-limit";
+import Fastify, { type FastifyInstance } from "fastify";
+import { repo, type Db, type Env } from "@umbrella/core";
+
+const LAMPORTS = 1e9;
+const lamportsToSol = (v: string | bigint | null) => (v === null ? null : Number(v) / LAMPORTS);
+
+export async function buildApp(env: Env, db: Db): Promise<FastifyInstance> {
+  const app = Fastify({ logger: { level: env.LOG_LEVEL }, trustProxy: true });
+  await app.register(cors, { origin: env.CORS_ORIGINS.includes("*") ? true : env.CORS_ORIGINS });
+  await app.register(rateLimit, { max: 300, timeWindow: "1 minute" });
+
+  app.get("/health", async () => {
+    await db.query("SELECT 1");
+    return { ok: true, mode: env.TRADING_MODE, killSwitch: env.KILL_SWITCH };
+  });
+
+  /** All launched subjects with headline treasury numbers. */
+  app.get("/v1/subjects", async () => {
+    const r = await db.query(`
+      SELECT s.id, s.display_name, s.ticker, s.mint, s.status, s.launch_pool_id, s.cpmm_pool_id,
+             t.equity_usd, t.start_of_day_equity_usd, t.halted_until,
+             (SELECT COALESCE(SUM(lamports_in),0) FROM buybacks b
+               WHERE b.subject_id = s.id AND b.status = 'confirmed'
+                 AND b.created_at > now() - interval '24 hours') AS bought_back_24h
+      FROM subjects s JOIN treasuries t ON t.subject_id = s.id
+      WHERE s.status <> 'draft' ORDER BY s.created_at`);
+    return r.rows.map((x) => ({
+      id: x.id,
+      name: x.display_name,
+      ticker: x.ticker,
+      mint: x.mint,
+      status: x.status,
+      pool: x.cpmm_pool_id ?? x.launch_pool_id,
+      equityUsd: Number(x.equity_usd),
+      dayChangePct: Number(x.start_of_day_equity_usd) > 0
+        ? Math.round((Number(x.equity_usd) / Number(x.start_of_day_equity_usd) - 1) * 10_000) / 100 : 0,
+      halted: x.halted_until ? new Date(x.halted_until) > new Date() : false,
+      boughtBack24hSol: lamportsToSol(x.bought_back_24h),
+    }));
+  });
+
+  /** One subject's full treasury view. */
+  app.get<{ Params: { id: string } }>("/v1/subjects/:id", async (req, reply) => {
+    const s = await repo.getSubject(db, req.params.id);
+    if (!s || s.status === "draft") return reply.code(404).send({ error: "not found" });
+    const [state, bal, fees] = await Promise.all([
+      repo.loadTreasuryState(db, s.id),
+      repo.getBalances(db, s.id),
+      db.query(
+        `SELECT COALESCE(SUM(amount_lamports),0) total, COALESCE(SUM(ai_lamports),0) ai,
+                COALESCE(SUM(platform_lamports),0) platform FROM fee_events WHERE subject_id = $1`,
+        [s.id],
+      ),
+    ]);
+    return {
+      id: s.id, name: s.displayName, ticker: s.ticker, mint: s.mint, status: s.status,
+      hlSubaccount: s.hlSubaccount,
+      treasury: {
+        equityUsd: state.equityUsd,
+        startOfDayEquityUsd: state.startOfDayEquityUsd,
+        haltedUntil: state.haltedUntil,
+        buybackBufferSol: lamportsToSol(bal.buybackBufferLamports),
+        floatSol: lamportsToSol(bal.floatLamports),
+        pendingToVenueSol: lamportsToSol(bal.pendingToVenueLamports),
+      },
+      positions: state.openPositions,
+      feesLifetimeSol: {
+        total: lamportsToSol(fees.rows[0].total),
+        aiTreasury: lamportsToSol(fees.rows[0].ai),
+        platform: lamportsToSol(fees.rows[0].platform),
+      },
+    };
+  });
+
+  app.get<{ Params: { id: string }; Querystring: { limit?: string } }>("/v1/subjects/:id/trades", async (req) => {
+    const limit = clamp(req.query.limit, 50, 200);
+    const r = await db.query(
+      `SELECT id, venue, market, side, notional_usd, leverage, fill_price, realised_pnl_usd, mode, reason, sources, created_at
+       FROM trades WHERE subject_id = $1 ORDER BY created_at DESC LIMIT $2`,
+      [req.params.id, limit],
+    );
+    return r.rows.map(tradeRow);
+  });
+
+  app.get<{ Params: { id: string }; Querystring: { limit?: string } }>("/v1/subjects/:id/buybacks", async (req) => {
+    const limit = clamp(req.query.limit, 50, 200);
+    const r = await db.query(
+      `SELECT id, kind, lamports_in, tokens_out, price_impact_bps, signature, created_at
+       FROM buybacks WHERE subject_id = $1 AND status = 'confirmed' ORDER BY created_at DESC LIMIT $2`,
+      [req.params.id, limit],
+    );
+    return r.rows.map(buybackRow);
+  });
+
+  /** Global live feed: AI trades and buybacks across all subjects, newest first. */
+  app.get<{ Querystring: { limit?: string } }>("/v1/feed", async (req) => {
+    const limit = clamp(req.query.limit, 50, 200);
+    const r = await db.query(
+      `(SELECT 'trade' AS type, t.subject_id, s.ticker, t.created_at,
+               jsonb_build_object('market', t.market, 'side', t.side, 'notionalUsd', t.notional_usd,
+                                  'pnlUsd', t.realised_pnl_usd, 'reason', t.reason, 'mode', t.mode) AS data
+        FROM trades t JOIN subjects s ON s.id = t.subject_id ORDER BY t.created_at DESC LIMIT $1)
+       UNION ALL
+       (SELECT 'buyback', b.subject_id, s.ticker, b.created_at,
+               jsonb_build_object('kind', b.kind, 'sol', b.lamports_in::numeric / 1e9, 'signature', b.signature)
+        FROM buybacks b JOIN subjects s ON s.id = b.subject_id WHERE b.status = 'confirmed'
+        ORDER BY b.created_at DESC LIMIT $1)
+       ORDER BY created_at DESC LIMIT $1`,
+      [limit],
+    );
+    return r.rows;
+  });
+
+  /** AI PnL leaderboard over a window. */
+  app.get<{ Querystring: { days?: string } }>("/v1/leaderboard", async (req) => {
+    const days = clamp(req.query.days, 30, 365);
+    const r = await db.query(
+      `SELECT s.id, s.display_name, s.ticker, t.equity_usd,
+              COALESCE(SUM(tr.realised_pnl_usd) FILTER (WHERE tr.created_at > now() - ($1 || ' days')::interval), 0) AS pnl,
+              COUNT(tr.id) FILTER (WHERE tr.created_at > now() - ($1 || ' days')::interval) AS trades
+       FROM subjects s JOIN treasuries t ON t.subject_id = s.id
+       LEFT JOIN trades tr ON tr.subject_id = s.id
+       WHERE s.status IN ('live','graduated')
+       GROUP BY s.id, t.equity_usd ORDER BY pnl DESC`,
+      [String(days)],
+    );
+    return r.rows.map((x) => ({
+      id: x.id, name: x.display_name, ticker: x.ticker,
+      equityUsd: Number(x.equity_usd), realisedPnlUsd: Number(x.pnl), trades: Number(x.trades),
+    }));
+  });
+
+  // ---- admin (bearer ADMIN_TOKEN) ----
+  app.post<{ Params: { id: string }; Body: { hours?: number; reason?: string } }>(
+    "/v1/admin/subjects/:id/halt",
+    async (req, reply) => {
+      if (!env.ADMIN_TOKEN || req.headers.authorization !== `Bearer ${env.ADMIN_TOKEN}`) {
+        return reply.code(401).send({ error: "unauthorised" });
+      }
+      const hours = Math.min(Math.max(Number(req.body?.hours ?? 24), 1), 24 * 30);
+      const until = new Date(Date.now() + hours * 3_600_000);
+      await repo.haltTreasury(db, req.params.id, until, req.body?.reason ?? "manual halt");
+      await repo.audit(db, "admin", "halt", req.params.id, { hours, ip: req.ip });
+      return { haltedUntil: until };
+    },
+  );
+
+  return app;
+}
+
+function clamp(v: string | undefined, def: number, max: number): number {
+  const n = Number(v ?? def);
+  return Number.isFinite(n) ? Math.min(Math.max(Math.floor(n), 1), max) : def;
+}
+
+function tradeRow(x: Record<string, unknown>) {
+  return {
+    id: Number(x.id), venue: x.venue, market: x.market, side: x.side,
+    notionalUsd: Number(x.notional_usd), leverage: Number(x.leverage),
+    fillPrice: x.fill_price === null ? null : Number(x.fill_price),
+    realisedPnlUsd: x.realised_pnl_usd === null ? null : Number(x.realised_pnl_usd),
+    mode: x.mode, reason: x.reason, sources: x.sources, at: x.created_at,
+  };
+}
+
+function buybackRow(x: Record<string, unknown>) {
+  return {
+    id: Number(x.id), kind: x.kind, sol: lamportsToSol(x.lamports_in as string),
+    tokensOut: x.tokens_out, priceImpactBps: x.price_impact_bps, signature: x.signature, at: x.created_at,
+  };
+}

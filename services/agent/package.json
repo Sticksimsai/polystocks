@@ -1,0 +1,18 @@
+{
+  "name": "@umbrella/agent",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "The AI trader. Reads news, odds and prices; writes trade proposals to the queue. Holds no keys.",
+  "main": "dist/index.js",
+  "scripts": {
+    "build": "tsc -b",
+    "start": "node dist/index.js"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.20.0",
+    "@umbrella/chain": "0.1.0",
+    "@umbrella/core": "0.1.0",
+    "zod": "^3.24.0"
+  }
+}

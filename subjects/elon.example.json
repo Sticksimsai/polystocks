@@ -1,0 +1,10 @@
+{
+  "id": "elon",
+  "displayName": "Elon Musk",
+  "ticker": "ELON",
+  "watchlist": {
+    "keywords": ["Elon Musk", "Tesla", "SpaceX", "xAI"],
+    "perps": ["xyz:TSLA", "DOGE"],
+    "polymarketSlugs": []
+  }
+}
