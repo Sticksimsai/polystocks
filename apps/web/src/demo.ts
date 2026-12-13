@@ -37,7 +37,7 @@ export function initials(name: string): string {
 
 export function avatarStyle(id: string): { background: string } {
   const hue = person(id)?.hue ?? hashHue(id);
-  return { background: `radial-gradient(circle at 30% 25%, hsl(${hue} 90% 72%), hsl(${hue} 70% 38%) 60%, hsl(${hue} 70% 18%))` };
+  return { background: `radial-gradient(circle at 30% 25%, hsl(${hue} 45% 70%), hsl(${hue} 35% 36%) 60%, hsl(${hue} 35% 16%))` };
 }
 
 function hashHue(s: string): number {

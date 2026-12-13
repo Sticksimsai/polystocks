@@ -25,28 +25,28 @@ export default function Chart({ candles, buybacks, showMarkers, onReady }: Props
     if (!el.current) return;
     const c = createChart(el.current, {
       autoSize: true,
-      layout: { background: { type: ColorType.Solid, color: "transparent" }, textColor: "#7d7597", fontFamily: "JetBrains Mono, monospace", fontSize: 11, attributionLogo: false },
-      grid: { vertLines: { color: "rgba(167,139,250,0.05)" }, horzLines: { color: "rgba(167,139,250,0.07)" } },
-      rightPriceScale: { borderColor: "rgba(167,139,250,0.14)" },
-      timeScale: { borderColor: "rgba(167,139,250,0.14)", timeVisible: true, secondsVisible: false },
+      layout: { background: { type: ColorType.Solid, color: "transparent" }, textColor: "#80877a", fontFamily: "Inter, sans-serif", fontSize: 11, attributionLogo: false },
+      grid: { vertLines: { color: "rgba(222,240,200,0.04)" }, horzLines: { color: "rgba(222,240,200,0.06)" } },
+      rightPriceScale: { borderColor: "rgba(222,240,200,0.12)" },
+      timeScale: { borderColor: "rgba(222,240,200,0.12)", timeVisible: true, secondsVisible: false },
       crosshair: {
         mode: CrosshairMode.Normal,
-        vertLine: { color: "rgba(196,181,253,0.4)", labelBackgroundColor: "#7c3aed" },
-        horzLine: { color: "rgba(196,181,253,0.4)", labelBackgroundColor: "#7c3aed" },
+        vertLine: { color: "rgba(222,240,200,0.35)", labelBackgroundColor: "#3e6a2a" },
+        horzLine: { color: "rgba(222,240,200,0.35)", labelBackgroundColor: "#3e6a2a" },
       },
     });
     const s = c.addSeries(CandlestickSeries, {
-      upColor: "#e879f9", downColor: "#6d28d9", borderVisible: false,
-      wickUpColor: "#f0abfc", wickDownColor: "#8b5cf6",
+      upColor: "#9be36d", downColor: "#ff7a63", borderVisible: false,
+      wickUpColor: "#9be36d", wickDownColor: "#ff7a63",
       priceFormat: { type: "price", precision: 5, minMove: 0.00001 },
-      priceLineColor: "#e879f9",
+      priceLineColor: "#c6f07a",
     });
     const v = c.addSeries(HistogramSeries, { priceScaleId: "vol", priceFormat: { type: "volume" }, lastValueVisible: false, priceLineVisible: false });
     c.priceScale("vol").applyOptions({ scaleMargins: { top: 0.82, bottom: 0 } });
     s.priceScale().applyOptions({ scaleMargins: { top: 0.08, bottom: 0.22 } });
 
     s.setData(candles.map((k) => ({ time: k.time as UTCTimestamp, open: k.open, high: k.high, low: k.low, close: k.close })));
-    v.setData(candles.map((k) => ({ time: k.time as UTCTimestamp, value: k.volume, color: k.close >= k.open ? "rgba(232,121,249,0.28)" : "rgba(109,40,217,0.35)" })));
+    v.setData(candles.map((k) => ({ time: k.time as UTCTimestamp, value: k.volume, color: k.close >= k.open ? "rgba(155,227,109,0.22)" : "rgba(255,122,99,0.22)" })));
     c.timeScale().fitContent();
 
     chart.current = c;
@@ -73,7 +73,7 @@ export default function Chart({ candles, buybacks, showMarkers, onReady }: Props
     const first = candles[0]!.time;
     const bucket = new Set(buybacks.map((t) => first + Math.floor((t - first) / step) * step).filter((t) => t >= first));
     const list: SeriesMarker<Time>[] = showMarkers
-      ? [...bucket].sort((a, b) => a - b).map((t) => ({ time: t as UTCTimestamp, position: "belowBar", color: "#c4b5fd", shape: "circle", size: 0.6 }))
+      ? [...bucket].sort((a, b) => a - b).map((t) => ({ time: t as UTCTimestamp, position: "belowBar", color: "#c6f07a", shape: "circle", size: 0.6 }))
       : [];
     markers.current.setMarkers(list);
   }, [buybacks, showMarkers, candles]);

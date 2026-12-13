@@ -1,42 +1,39 @@
-import { StrictMode, useEffect, useState } from "react";
+import { StrictMode, useEffect } from "react";
 import { createRoot } from "react-dom/client";
-import { fetchFeed, type FeedEvent } from "./api";
 import Home from "./pages/Home";
 import Leaderboard from "./pages/Leaderboard";
 import Terminal from "./pages/Terminal";
-import { Rail, Ticker, TopBar, useRoute } from "./ui";
+import Stars from "./Stars";
+import { TopBar, useRoute } from "./ui";
 import "./styles.css";
 
 function App() {
   const route = useRoute();
-  const [feed, setFeed] = useState<FeedEvent[]>([]);
-
-  useEffect(() => {
-    const load = () => fetchFeed().then((f) => setFeed(f.data));
-    load();
-    const t = setInterval(load, 20_000);
-    return () => clearInterval(t);
-  }, []);
 
   useEffect(() => {
     document.title = route.page === "terminal"
       ? `$${route.id.toUpperCase()} · Polystocks`
-      : route.page === "leaderboard" ? "AI leaderboard · Polystocks" : "Polystocks: trade the people moving the markets";
+      : route.page === "leaderboard" ? "Leaderboard · Polystocks" : "Polystocks: trade the people moving the markets";
   }, [route]);
 
+  // Deep links like #/home/how scroll to their section on first load.
+  useEffect(() => {
+    if (route.page === "home" && route.anchor) {
+      setTimeout(() => document.getElementById(route.anchor!)?.scrollIntoView({ behavior: "smooth" }), 300);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   return (
-    <div className="shell">
-      <Rail route={route} />
-      <div className="main">
-        <TopBar route={route} />
-        <Ticker feed={feed} />
-        <main>
-          {route.page === "home" && <Home />}
-          {route.page === "terminal" && <Terminal key={route.id} id={route.id} />}
-          {route.page === "leaderboard" && <Leaderboard />}
-        </main>
-      </div>
-    </div>
+    <>
+      <Stars />
+      <TopBar route={route} />
+      <main>
+        {route.page === "home" && <Home />}
+        {route.page === "terminal" && <Terminal key={route.id} id={route.id} />}
+        {route.page === "leaderboard" && <Leaderboard />}
+      </main>
+    </>
   );
 }
 

@@ -1,19 +1,31 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { fetchFeed, fetchSubjects, type FeedEvent, type SubjectRow } from "../api";
 import { candles, person, rng } from "../demo";
+import Globe from "../Globe";
 import {
-  Avatar, DemoNote, FeedItem, Icon, Orb, Sparkline, compactUsd, href, pct, price, signedUsd, sol, usd, useCountdown, useNow,
+  Avatar, DemoNote, Icon, Sparkline, WhiteButton, ago, href, pct, price, signedUsd, sol, usd, useCountUp, useCountdown, useNow, useReveal,
 } from "../ui";
 
-type Sort = "trending" | "pnl" | "bought" | "treasury";
+type Sort = "trending" | "bought" | "treasury";
+
+const STEPS = [
+  { icon: "coin", title: <>You buy <span className="serif">$ELON</span></>, body: "Every trade pays a small 1.5% fee." },
+  { icon: "vault", title: <>80% funds <span className="serif">his treasury</span></>, body: "The other 20% keeps the platform running." },
+  { icon: "news", title: <>It trades <span className="serif">his news</span></>, body: "Long on good headlines, short on bad, with strict risk caps." },
+  { icon: "loop", title: <>Profits buy <span className="serif">$ELON back</span></>, body: "Every 20–70 seconds. Bought tokens are burned." },
+];
 
 export default function Home() {
   const [rows, setRows] = useState<SubjectRow[]>([]);
   const [feed, setFeed] = useState<FeedEvent[]>([]);
   const [demo, setDemo] = useState(true);
   const [sort, setSort] = useState<Sort>("trending");
+  const [step, setStep] = useState(0);
   const now = useNow(1000);
-  const countdown = useCountdown();
+  const [left, total] = useCountdown();
+  const page = useReveal<HTMLDivElement>([rows.length]);
+  const statsRef = useRef<HTMLDivElement>(null);
+  const [statsIn, setStatsIn] = useState(false);
 
   useEffect(() => {
     let live = true;
@@ -27,7 +39,7 @@ export default function Home() {
     return () => { live = false; clearInterval(t); };
   }, []);
 
-  // In demo mode, keep the feed moving the way the engine would.
+  // Preview mode: keep the feed moving the way the engine would.
   useEffect(() => {
     if (!demo || !rows.length) return;
     const r = rng(String(Date.now()));
@@ -35,150 +47,223 @@ export default function Home() {
       const s = rows[Math.floor(r() * rows.length)]!;
       if (s.halted) return;
       setFeed((f): FeedEvent[] => [{ type: "buyback" as const, subject_id: s.id, ticker: s.ticker, created_at: new Date().toISOString(), data: { kind: "drip", sol: +(0.4 + r() * 1.8).toFixed(2) } }, ...f].slice(0, 40));
-    }, 4500);
+    }, 3800);
     return () => clearInterval(t);
   }, [demo, rows]);
 
+  useEffect(() => {
+    const t = setInterval(() => setStep((s) => (s + 1) % STEPS.length), 1500);
+    return () => clearInterval(t);
+  }, []);
+
+  useEffect(() => {
+    const el = statsRef.current;
+    if (!el) return;
+    const io = new IntersectionObserver(([e]) => { if (e?.isIntersecting) { setStatsIn(true); io.disconnect(); } }, { threshold: 0.4 });
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
+
   const sorted = useMemo(() => {
-    const pnl = (r: SubjectRow) => person(r.id)?.pnl30 ?? 0;
     const by: Record<Sort, (a: SubjectRow, b: SubjectRow) => number> = {
       trending: (a, b) => Math.abs(b.dayChangePct) - Math.abs(a.dayChangePct),
-      pnl: (a, b) => pnl(b) - pnl(a),
       bought: (a, b) => b.boughtBack24hSol - a.boughtBack24hSol,
       treasury: (a, b) => b.equityUsd - a.equityUsd,
     };
     return [...rows].sort(by[sort]);
   }, [rows, sort]);
 
-  const totals = useMemo(() => ({
-    treasury: rows.reduce((s, r) => s + r.equityUsd, 0),
-    bought: rows.reduce((s, r) => s + r.boughtBack24hSol, 0),
-    trades: feed.filter((e) => e.type === "trade").length,
-  }), [rows, feed]);
+  const totalTreasury = rows.reduce((s, r) => s + r.equityUsd, 0);
+  const totalBought = rows.reduce((s, r) => s + r.boughtBack24hSol, 0);
+  const cTreasury = useCountUp(totalTreasury, statsIn);
+  const cBought = useCountUp(totalBought, statsIn);
+  const cTokens = useCountUp(rows.length, statsIn, 900);
 
-  const lastBuy = feed.find((e) => e.type === "buyback");
-  const lastTrade = feed.find((e) => e.type === "trade");
+  const labels = useMemo(() => rows.slice(0, 6).map((r) => `$${r.ticker}`), [rows]);
+  const recent = feed.slice(0, 3);
+  const elon = rows.find((r) => r.id === "elon") ?? rows[0];
+  const elonCandles = useMemo(() => (elon ? candles(elon.id, 60, 3600).map((c) => c.close) : []), [elon?.id]);
+
+  const headline = ["Trade", "the", "people"];
 
   return (
-    <div className="wrap">
-      <section className="hero">
-        <div>
-          <span className="pill pill-live"><span className="dot dot-pulse" />AI treasuries live{demo ? " · demo data" : ""}</span>
-          <h1>Trade the people <span className="grad">moving the markets.</span></h1>
-          <p className="lead">Every name has one official token. Its AI treasury trades their news, long or short, and buys the token back every 20–70 seconds.</p>
-          <div className="hero-cta">
-            <a className="btn btn-glow" href={href.terminal(sorted[0]?.id ?? "elon")}><Icon name="bolt" size={16} />Open the terminal</a>
-            <a className="btn" href="#how">How it works</a>
-          </div>
+    <div ref={page}>
+      {/* ---------------- HERO ---------------- */}
+      <section className="hero wrap" aria-labelledby="h">
+        <div className="eyebrow">One person · One token · One trader working for holders</div>
+        <h1 id="h">
+          {headline.map((w, i) => <span key={w} className="hero-word" style={{ animationDelay: `${0.1 + i * 0.09}s` }}>{w}&nbsp;</span>)}
+          <span className="serif hero-word" style={{ animationDelay: ".45s" }}>moving the markets.</span>
+        </h1>
+        <div className="hero-globe">
+          <Globe labels={labels.length ? labels : ["$ELON", "$TRUMP", "$JENSEN", "$SWIFT"]} ariaLabel="Globe of official tokens, each orbiting with its ticker" />
         </div>
-        <div className="hero-art">
-          <Orb />
-          {lastBuy && (
-            <div className="glass float-card" style={{ top: 34, left: 0 }}>
-              <div className="muted" style={{ fontSize: 12 }}>Buyback · {sol(Number(lastBuy.data.sol))}</div>
-              <div style={{ fontWeight: 600, marginTop: 2 }}>${lastBuy.ticker} <span className="mono" style={{ color: "var(--pink)", fontSize: 12 }}>burned</span></div>
-            </div>
-          )}
-          {lastTrade && (
-            <div className="glass float-card" style={{ bottom: 40, right: 0 }}>
-              <div className="muted" style={{ fontSize: 12 }}>{lastTrade.ticker} AI</div>
-              <div style={{ fontWeight: 600, marginTop: 2 }}>{String(lastTrade.data.side).toUpperCase()} {String(lastTrade.data.market)}</div>
-            </div>
-          )}
-          <div className="glass float-card" style={{ bottom: 0, left: 30, minWidth: 170 }}>
-            <div className="muted" style={{ fontSize: 12 }}>Next buyback in</div>
-            <div className="mono" style={{ fontWeight: 600, fontSize: 22, color: "var(--lilac)" }}>{countdown}s</div>
-          </div>
+        <p className="lead reveal">Every public figure gets one official token. A trader works their news around the clock, and every profit buys that token back.</p>
+        <div className="hero-cta reveal d1">
+          <WhiteButton to={href.section("people")}>Explore markets</WhiteButton>
+          <a className="link-arrow" href={href.section("how")}>How it works <Icon name="right" size={14} /></a>
         </div>
+        <div className="scroll-hint" aria-hidden="true">Scroll to explore<span /></div>
       </section>
 
-      <section className="stats" aria-label="Platform totals">
-        <div className="glass stat"><div className="k">AI treasuries</div><div className="v">{usd(totals.treasury)}</div></div>
-        <div className="glass stat"><div className="k">Bought back · 24h</div><div className="v">{sol(totals.bought)}</div></div>
-        <div className="glass stat"><div className="k">Official tokens</div><div className="v">{rows.length}</div></div>
-        <div className="glass stat"><div className="k">Fees to AI treasuries</div><div className="v" style={{ color: "var(--lilac)" }}>80%</div></div>
+      {/* ---------------- STATS ---------------- */}
+      <section className="wrap section" aria-label="Platform totals">
+        <div className="stats reveal" ref={statsRef}>
+          <div className="stat"><div className="v num">{usd(cTreasury)}</div><div className="k">held in treasuries</div></div>
+          <div className="stat"><div className="v num">{cBought.toFixed(1)} SOL</div><div className="k">bought back & burned today</div></div>
+          <div className="stat"><div className="v num">{Math.round(cTokens)}</div><div className="k">official tokens, one per person</div></div>
+        </div>
+        {demo && <p className="muted" style={{ textAlign: "center", fontSize: 12, marginTop: 14 }}>Preview figures. Live numbers appear when the first token launches.</p>}
       </section>
 
-      <div className="two section">
-        <section className="glass main-col" aria-labelledby="mk">
-          <div className="glass-head">
-            <h2 id="mk">Markets</h2>
-            <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
-              <DemoNote demo={demo} />
-              <div className="seg" role="tablist" aria-label="Sort markets">
-                {([["trending", "Trending"], ["pnl", "Top AI PnL"], ["bought", "Most bought back"], ["treasury", "Biggest treasury"]] as [Sort, string][]).map(([k, label]) => (
-                  <button key={k} role="tab" aria-selected={sort === k} onClick={() => setSort(k)}>{label}</button>
-                ))}
+      {/* ---------------- HOW ---------------- */}
+      <section id="how" className="wrap section" aria-labelledby="how-h">
+        <div className="section-head">
+          <div className="eyebrow reveal">How it works</div>
+          <h2 id="how-h" className="reveal d1">A simple loop. <span className="serif">Constant buybacks.</span></h2>
+          <p className="reveal d2">Using Elon as the example. Every person on Polystocks works the same way.</p>
+        </div>
+        <div className="flow">
+          <div className="flow-line" aria-hidden="true"><i /></div>
+          {STEPS.map((s, i) => (
+            <div key={i} className={`reveal d${i + 1}`}>
+              <div className={`glass step${step === i ? " on" : ""}`} style={{ height: "100%" }}>
+                <div className="ico"><Icon name={s.icon} size={20} /></div>
+                <h3>{s.title}</h3>
+                <p>{s.body}</p>
               </div>
             </div>
-          </div>
-          <div className="tbl-wrap">
-            <table className="tbl" style={{ minWidth: 860 }}>
-              <thead>
-                <tr>
-                  <th scope="col">Person</th>
-                  <th scope="col" className="r">Price</th>
-                  <th scope="col" className="r">24h</th>
-                  <th scope="col">7d</th>
-                  <th scope="col" className="r">AI treasury</th>
-                  <th scope="col" className="r">AI PnL 30d</th>
-                  <th scope="col" className="r">Bought back 24h</th>
-                </tr>
-              </thead>
-              <tbody>
-                {sorted.map((r) => {
-                  const p = person(r.id);
-                  const spark = candles(r.id, 42, 4 * 3600).map((c) => c.close);
-                  return (
-                    <tr key={r.id}>
-                      <th scope="row" style={{ fontWeight: 400 }}>
-                        <a className="rowlink" href={href.terminal(r.id)}>
-                          <Avatar id={r.id} name={r.name} />
-                          <span>
-                            <span style={{ display: "block", fontWeight: 600 }}>{r.name}</span>
-                            <span className="mono" style={{ fontSize: 12, color: r.halted ? "var(--warn)" : "var(--muted)" }}>${r.ticker} · {r.halted ? "AI paused" : "AI trading"}</span>
-                          </span>
-                        </a>
-                      </th>
-                      <td className="r mono">{price(p?.price ?? spark[spark.length - 1] ?? 0)}</td>
-                      <td className={`r mono ${r.dayChangePct >= 0 ? "up" : "down"}`}>{pct(r.dayChangePct)}</td>
-                      <td><Sparkline values={spark} /></td>
-                      <td className="r mono">{usd(r.equityUsd)}</td>
-                      <td className={`r mono ${(p?.pnl30 ?? 0) >= 0 ? "up" : "down"}`}>{p ? signedUsd(p.pnl30) : "—"}</td>
-                      <td className="r mono">{sol(r.boughtBack24hSol)}</td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        </section>
-
-        <aside id="feed" className="glass side-col" aria-labelledby="lf" style={{ gap: 0 }}>
-          <div className="glass-head">
-            <h2 id="lf">Live</h2>
-            <span className="mono up" style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12 }}><span className="dot dot-pulse" />streaming</span>
-          </div>
-          <ul className="feed" aria-live="polite">
-            {feed.slice(0, 12).map((e, i) => <FeedItem key={e.created_at + i} e={e} now={now} />)}
-          </ul>
-        </aside>
-      </div>
-
-      <section id="how" className="section" aria-labelledby="hw">
-        <h2 id="hw" className="display" style={{ fontSize: 28, margin: "40px 0 16px" }}>How the treasury works</h2>
-        <div className="steps">
-          <div className="glass step"><div className="n">01 · FEES</div><h3>80% to the AI</h3><p>Every trade pays a fee. 80% funds that person's AI treasury; 20% runs the platform.</p></div>
-          <div className="glass step"><div className="n">02 · AI TRADES</div><h3>Long or short</h3><p>The AI reads their headlines and prediction-market odds, then trades on Hyperliquid.</p></div>
-          <div className="glass step"><div className="n">03 · BUYBACKS</div><h3>Every 20–70s</h3><p>40% of every win buys the token instantly, plus a constant drip. Bought tokens are burned.</p></div>
-          <div className="glass step"><div className="n">04 · GUARDRAILS</div><h3>Risk-capped</h3><p>Max 10% per trade, 5x leverage, 15% daily loss stop. Every trade is public.</p></div>
+          ))}
         </div>
       </section>
 
-      <footer style={{ borderTop: "1px solid var(--line)", margin: "48px 0 0", padding: "24px 0 40px", display: "flex", gap: 16, flexWrap: "wrap", justifyContent: "space-between" }} className="muted">
-        <span>© Polystocks · {compactUsd(totals.treasury)} under AI management</span>
-        <span style={{ fontSize: 12 }}>Tokens are not shares and carry no claim on any person or company. Trading is risky.</span>
+      {/* ---------------- SHOWCASE ---------------- */}
+      <section className="wrap section" aria-labelledby="sc-h">
+        <div className="showcase">
+          <div>
+            <div className="eyebrow reveal"><span className="dot dot-pulse" style={{ display: "inline-block", color: "var(--accent)", marginRight: 8 }} />Live</div>
+            <h2 id="sc-h" className="reveal d1">Watch every treasury <span className="serif">work in real time.</span></h2>
+            <p className="reveal d2">Every trade, every buyback and the reason behind it is public. Nothing is hidden and nothing is done by hand.</p>
+            <div className="reveal d3"><WhiteButton to={href.terminal(elon?.id ?? "elon")}>Open ${elon?.ticker ?? "ELON"}</WhiteButton></div>
+          </div>
+
+          <div className="stage reveal d2">
+            <div className="glass main-card">
+              {elon && (
+                <>
+                  <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+                    <Avatar id={elon.id} name={elon.name} size={42} />
+                    <div style={{ flex: 1 }}>
+                      <div style={{ fontWeight: 600 }}>{elon.name}</div>
+                      <div className="muted" style={{ fontSize: 13 }}>${elon.ticker}</div>
+                    </div>
+                    <div style={{ textAlign: "right" }}>
+                      <div className="num" style={{ fontSize: 22, fontWeight: 500 }}>{price(person(elon.id)?.price ?? 0.04)}</div>
+                      <div className={`num ${elon.dayChangePct >= 0 ? "up" : "down"}`} style={{ fontSize: 13 }}>{pct(elon.dayChangePct)} today</div>
+                    </div>
+                  </div>
+                  <div style={{ margin: "18px -6px 8px" }}><Sparkline values={elonCandles} width={400} height={150} fill /></div>
+                  <div className="eyebrow" style={{ margin: "10px 0 8px" }}>Latest activity</div>
+                  <ul className="feed" style={{ margin: "0 -22px" }}>
+                    {recent.map((e) => (
+                      <li key={e.created_at + e.subject_id} className="toast">
+                        <span className={`tag ${e.type === "buyback" ? "tag-buy" : e.type === "halt" ? "tag-halt" : "tag-long"}`}>{e.type === "buyback" ? "BUYBACK" : e.type === "halt" ? "PAUSED" : String(e.data.side).toUpperCase()}</span>
+                        <span style={{ flex: 1, fontSize: 14 }}>{e.type === "buyback" ? `$${e.ticker} · ${sol(Number(e.data.sol))} burned` : `${e.ticker} trader · ${String(e.data.market ?? "")}`}</span>
+                        <span className="muted num" style={{ fontSize: 12 }}>{ago(e.created_at, now)}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              )}
+            </div>
+            <div className="float white" style={{ right: -8, top: 196 }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+                <Countdown left={left} total={total} />
+                <div>
+                  <div style={{ fontSize: 12, opacity: .6 }}>Next buyback</div>
+                  <div style={{ fontWeight: 600 }}>in {left} seconds</div>
+                </div>
+              </div>
+            </div>
+            <div className="glass float" style={{ left: 0, top: 150, animationDelay: "-3s", background: "rgba(12,17,11,.9)" }}>
+              <div className="muted" style={{ fontSize: 12 }}>Winning trade</div>
+              <div style={{ fontWeight: 600 }}>Closed DOGE <span className="up">+$2,410</span></div>
+              <div className="serif" style={{ color: "var(--accent)", fontSize: 15 }}>→ 4.8 SOL buyback</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* ---------------- PEOPLE ---------------- */}
+      <section id="people" className="wrap section" aria-labelledby="pp-h">
+        <div className="section-head">
+          <div className="eyebrow reveal">Markets</div>
+          <h2 id="pp-h" className="reveal d1">Pick a person. <span className="serif">Ride their momentum.</span></h2>
+          <div className="reveal d2" style={{ display: "flex", gap: 10, justifyContent: "center", alignItems: "center", flexWrap: "wrap", marginTop: 20 }}>
+            <div className="seg" role="tablist" aria-label="Sort">
+              {([["trending", "Trending"], ["bought", "Most bought back"], ["treasury", "Biggest treasury"]] as [Sort, string][]).map(([k, label]) => (
+                <button key={k} role="tab" aria-selected={sort === k} onClick={() => setSort(k)}>{label}</button>
+              ))}
+            </div>
+            <DemoNote demo={demo} />
+          </div>
+        </div>
+        <div className="cards">
+          {sorted.map((r, i) => {
+            const p = person(r.id);
+            const spark = candles(r.id, 42, 4 * 3600).map((c) => c.close);
+            return (
+              <div key={r.id} className={`reveal d${(i % 3) + 1}`}>
+              <a href={href.terminal(r.id)} className="glass pcard">
+                <div className="top">
+                  <Avatar id={r.id} name={r.name} size={44} />
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div style={{ fontWeight: 600 }}>{r.name}</div>
+                    <div className="muted" style={{ fontSize: 13 }}>${r.ticker}</div>
+                  </div>
+                  {r.halted
+                    ? <span className="pill pill-warn">Paused</span>
+                    : <span className="pill pill-up"><span className="dot" />Trading</span>}
+                </div>
+                <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between" }}>
+                  <span className="price num">{price(p?.price ?? spark[spark.length - 1] ?? 0)}</span>
+                  <span className={`num ${r.dayChangePct >= 0 ? "up" : "down"}`}>{pct(r.dayChangePct)}</span>
+                </div>
+                <Sparkline values={spark} width={300} height={56} fill />
+                <div className="foot">
+                  <span>Treasury <strong className="num" style={{ color: "var(--text)", fontWeight: 500 }}>{usd(r.equityUsd)}</strong></span>
+                  <span>Bought back <strong className="num" style={{ color: "var(--text)", fontWeight: 500 }}>{sol(r.boughtBack24hSol)}</strong></span>
+                </div>
+              </a>
+              </div>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* ---------------- END CTA ---------------- */}
+      <section className="wrap cta-end" aria-labelledby="end-h">
+        <h2 id="end-h" className="reveal">Every name. One token.<br /><span className="serif">One trader working for holders.</span></h2>
+        <div className="reveal d1"><WhiteButton to={href.terminal(sorted[0]?.id ?? "elon")}>Start trading</WhiteButton></div>
+      </section>
+
+      <footer className="wrap">
+        <div className="footer">
+          <span>© Polystocks · {usd(totalTreasury)} held in treasuries · {signedUsd(rows.reduce((s, r) => s + (person(r.id)?.pnl30 ?? 0), 0))} trader profit this month</span>
+          <span>Tokens are not shares and give no claim on any person or company. Trading is risky.</span>
+        </div>
       </footer>
     </div>
+  );
+}
+
+function Countdown({ left, total }: { left: number; total: number }) {
+  const C = 2 * Math.PI * 18;
+  return (
+    <svg width="44" height="44" viewBox="0 0 44 44" className="ring-countdown" aria-hidden="true">
+      <circle cx="22" cy="22" r="18" fill="none" stroke="rgba(10,13,9,.12)" strokeWidth="4" />
+      <circle className="p" cx="22" cy="22" r="18" fill="none" stroke="#5e9a35" strokeWidth="4" strokeLinecap="round"
+        strokeDasharray={C} strokeDashoffset={C * (1 - left / total)} transform="rotate(-90 22 22)" />
+    </svg>
   );
 }
