@@ -1,5 +1,5 @@
 {
-  "name": "umbrella",
+  "name": "polystocks",
   "private": true,
   "version": "0.1.0",
   "description": "Attention-trading platform: one canonical token per person, each backed by an AI-run treasury that trades their news and buys back the token.",
@@ -16,7 +16,7 @@
     "typecheck": "tsc -b",
     "test": "vitest run",
     "lint": "tsc -b --pretty",
-    "migrate": "npm run migrate -w @umbrella/core",
+    "migrate": "npm run migrate -w @polystocks/core",
     "platform:create": "tsx scripts/create-platform.ts",
     "subject:launch": "tsx scripts/launch-subject.ts"
   },

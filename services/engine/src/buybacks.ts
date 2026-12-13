@@ -9,7 +9,7 @@ import {
   repo,
   type BuybackKind,
   type Subject,
-} from "@umbrella/core";
+} from "@polystocks/core";
 import type { EngineContext } from "./context.js";
 
 /**

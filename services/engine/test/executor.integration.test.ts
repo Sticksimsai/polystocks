@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { createLogger, createPool, loadEnv, migrate, repo, type Db } from "@umbrella/core";
+import { createLogger, createPool, loadEnv, migrate, repo, type Db } from "@polystocks/core";
 import type { EngineContext } from "../src/context.js";
 import { executeNext } from "../src/executor.js";
 

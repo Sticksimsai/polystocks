@@ -1,4 +1,4 @@
-# Spec — attention-trading platform (codename `umbrella`)
+# Spec — attention-trading platform (working name `polystocks`)
 
 > Working name. The product name, domain and handle are still to be chosen.
 

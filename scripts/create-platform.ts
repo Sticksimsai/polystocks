@@ -2,14 +2,14 @@
  * One-off: create this platform's LaunchLab config and route post-graduation
  * creator fees to the engine wallet.
  *
- *   PLATFORM_FEE_BPS=150 PLATFORM_NAME="Umbrella" PLATFORM_WEB=https://… PLATFORM_IMG=https://…/logo.png \
+ *   PLATFORM_FEE_BPS=150 PLATFORM_NAME="Polystocks" PLATFORM_WEB=https://… PLATFORM_IMG=https://…/logo.png \
  *   CPMM_CONFIG_ID=<raydium cpmm fee config> npm run platform:create
  *
  * Then put the printed platform id into LAUNCHLAB_PLATFORM_ID.
  */
 import { PublicKey } from "@solana/web3.js";
-import { LaunchLab, connection, keypairFromSecret } from "@umbrella/chain";
-import { loadEnv, requireEnv } from "@umbrella/core";
+import { LaunchLab, connection, keypairFromSecret } from "@polystocks/chain";
+import { loadEnv, requireEnv } from "@polystocks/core";
 
 const env = loadEnv();
 requireEnv(env, "PLATFORM_SECRET_KEY");

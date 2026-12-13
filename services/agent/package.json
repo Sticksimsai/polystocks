@@ -1,5 +1,5 @@
 {
-  "name": "@umbrella/agent",
+  "name": "@polystocks/agent",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -11,8 +11,8 @@
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.20.0",
-    "@umbrella/chain": "0.1.0",
-    "@umbrella/core": "0.1.0",
+    "@polystocks/chain": "0.1.0",
+    "@polystocks/core": "0.1.0",
     "zod": "^3.24.0"
   }
 }

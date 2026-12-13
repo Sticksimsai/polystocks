@@ -1,4 +1,4 @@
-import { createLogger, createPool, loadEnv, migrate } from "@umbrella/core";
+import { createLogger, createPool, loadEnv, migrate } from "@polystocks/core";
 import { buildApp } from "./app.js";
 
 const log = createLogger("api");

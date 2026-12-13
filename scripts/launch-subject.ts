@@ -5,8 +5,8 @@
  *   npx tsx scripts/launch-subject.ts elon https://…/elon-metadata.json [initialBuySol]
  */
 import { PublicKey } from "@solana/web3.js";
-import { LaunchLab, connection, keypairFromSecret } from "@umbrella/chain";
-import { createPool, loadEnv, repo, requireEnv } from "@umbrella/core";
+import { LaunchLab, connection, keypairFromSecret } from "@polystocks/chain";
+import { createPool, loadEnv, repo, requireEnv } from "@polystocks/core";
 
 const [id, uri, initialBuySol] = process.argv.slice(2);
 if (!id || !uri) throw new Error("usage: tsx scripts/launch-subject.ts <subject-id> <metadata-uri> [initialBuySol]");

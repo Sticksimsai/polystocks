@@ -1,4 +1,4 @@
-import { Hyperliquid, LaunchLab, connection, keypairFromSecret } from "@umbrella/chain";
+import { Hyperliquid, LaunchLab, connection, keypairFromSecret } from "@polystocks/chain";
 import {
   createLogger,
   createPool,
@@ -8,7 +8,7 @@ import {
   requireEnv,
   runLoop,
   shutdownSignal,
-} from "@umbrella/core";
+} from "@polystocks/core";
 import { DripScheduler } from "./buybacks.js";
 import type { EngineContext } from "./context.js";
 import { markEquity } from "./equity.js";

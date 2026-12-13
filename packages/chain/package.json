@@ -1,5 +1,5 @@
 {
-  "name": "@umbrella/chain",
+  "name": "@polystocks/chain",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -19,7 +19,7 @@
     "@raydium-io/raydium-sdk-v2": "0.2.88-alpha",
     "@solana/spl-token": "^0.4.13",
     "@solana/web3.js": "^1.98.0",
-    "@umbrella/core": "0.1.0",
+    "@polystocks/core": "0.1.0",
     "bn.js": "^5.2.1",
     "bs58": "^6.0.0",
     "decimal.js": "^10.4.3",

@@ -9,8 +9,8 @@
  *                    "perps": ["xyz:TSLA","DOGE"], "polymarketSlugs": [] } }
  */
 import { readFile } from "node:fs/promises";
-import { HyperliquidTreasury } from "@umbrella/chain";
-import { createPool, loadEnv, migrate, repo, type Watchlist } from "@umbrella/core";
+import { HyperliquidTreasury } from "@polystocks/chain";
+import { createPool, loadEnv, migrate, repo, type Watchlist } from "@polystocks/core";
 
 const file = process.argv[2];
 if (!file) throw new Error("usage: tsx scripts/add-subject.ts <subject.json>");

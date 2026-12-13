@@ -1,4 +1,4 @@
-import { repo } from "@umbrella/core";
+import { repo } from "@polystocks/core";
 import { lamportsToUsd, solUsd, type EngineContext } from "./context.js";
 
 /**

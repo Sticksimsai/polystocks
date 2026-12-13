@@ -4,7 +4,7 @@ import {
   createCloseAccountInstruction,
   getAssociatedTokenAddressSync,
 } from "@solana/spl-token";
-import { bpsOf, repo, splitFees, type Subject } from "@umbrella/core";
+import { bpsOf, repo, splitFees, type Subject } from "@polystocks/core";
 import type { EngineContext } from "./context.js";
 
 /**

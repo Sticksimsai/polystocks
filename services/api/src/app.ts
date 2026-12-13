@@ -1,7 +1,7 @@
 import cors from "@fastify/cors";
 import rateLimit from "@fastify/rate-limit";
 import Fastify, { type FastifyInstance } from "fastify";
-import { repo, type Db, type Env } from "@umbrella/core";
+import { repo, type Db, type Env } from "@polystocks/core";
 
 const LAMPORTS = 1e9;
 const lamportsToSol = (v: string | bigint | null) => (v === null ? null : Number(v) / LAMPORTS);

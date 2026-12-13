@@ -1,5 +1,5 @@
-import type { Headline, PredictionMarket } from "@umbrella/chain";
-import type { Subject } from "@umbrella/core";
+import type { Headline, PredictionMarket } from "@polystocks/chain";
+import type { Subject } from "@polystocks/core";
 
 export const SYSTEM_PROMPT = `You are the autonomous treasury trader for one "subject" on an attention-trading platform.
 Each subject (a public figure) has a token. Your treasury trades the subject's news flow on Hyperliquid

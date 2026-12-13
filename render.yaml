@@ -3,7 +3,7 @@
 # deploy and never stores them in git.
 
 envVarGroups:
-  - name: umbrella-config
+  - name: polystocks-config
     envVars:
       - key: NODE_ENV
         value: production
@@ -44,7 +44,7 @@ envVarGroups:
       - key: REBALANCER_ENABLED
         value: "false"
 
-  - name: umbrella-secrets
+  - name: polystocks-secrets
     envVars:
       - key: SOLANA_RPC_URL
         sync: false
@@ -61,7 +61,7 @@ envVarGroups:
 
 services:
   - type: web
-    name: umbrella-api
+    name: polystocks-api
     runtime: node
     region: frankfurt
     plan: starter
@@ -70,10 +70,10 @@ services:
     healthCheckPath: /health
     autoDeploy: true
     envVars:
-      - fromGroup: umbrella-config
+      - fromGroup: polystocks-config
       - key: DATABASE_URL
         fromDatabase:
-          name: umbrella-db
+          name: polystocks-db
           property: connectionString
       - key: CORS_ORIGINS
         value: "*"
@@ -82,7 +82,7 @@ services:
 
   # Holds the platform + HL agent keys. Claims fees, executes, buys back.
   - type: worker
-    name: umbrella-engine
+    name: polystocks-engine
     runtime: node
     region: frankfurt
     plan: starter
@@ -90,16 +90,16 @@ services:
     startCommand: node services/engine/dist/index.js
     autoDeploy: true
     envVars:
-      - fromGroup: umbrella-config
-      - fromGroup: umbrella-secrets
+      - fromGroup: polystocks-config
+      - fromGroup: polystocks-secrets
       - key: DATABASE_URL
         fromDatabase:
-          name: umbrella-db
+          name: polystocks-db
           property: connectionString
 
   # The AI. Holds only the Anthropic key — no wallet keys at all.
   - type: worker
-    name: umbrella-agent
+    name: polystocks-agent
     runtime: node
     region: frankfurt
     plan: starter
@@ -107,17 +107,17 @@ services:
     startCommand: node services/agent/dist/index.js
     autoDeploy: true
     envVars:
-      - fromGroup: umbrella-config
+      - fromGroup: polystocks-config
       - key: ANTHROPIC_API_KEY
         sync: false
       - key: DATABASE_URL
         fromDatabase:
-          name: umbrella-db
+          name: polystocks-db
           property: connectionString
 
   # Solana <-> Hyperliquid bridging. Disabled until bridge addresses are verified.
   - type: cron
-    name: umbrella-rebalancer
+    name: polystocks-rebalancer
     runtime: node
     region: frankfurt
     plan: starter
@@ -125,8 +125,8 @@ services:
     buildCommand: npm ci && npm run build
     startCommand: node services/rebalancer/dist/index.js
     envVars:
-      - fromGroup: umbrella-config
-      - fromGroup: umbrella-secrets
+      - fromGroup: polystocks-config
+      - fromGroup: polystocks-secrets
       - key: HL_MASTER_PRIVATE_KEY
         sync: false
       - key: UNIT_SOL_DEPOSIT_ADDRESS
@@ -137,12 +137,12 @@ services:
         sync: false
       - key: DATABASE_URL
         fromDatabase:
-          name: umbrella-db
+          name: polystocks-db
           property: connectionString
 
 databases:
-  - name: umbrella-db
+  - name: polystocks-db
     region: frankfurt
     plan: basic-256mb
-    databaseName: umbrella
+    databaseName: polystocks
     postgresMajorVersion: "16"

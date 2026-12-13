@@ -1,5 +1,5 @@
 {
-  "name": "@umbrella/engine",
+  "name": "@polystocks/engine",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -12,7 +12,7 @@
   "dependencies": {
     "@solana/spl-token": "^0.4.13",
     "@solana/web3.js": "^1.98.0",
-    "@umbrella/chain": "0.1.0",
-    "@umbrella/core": "0.1.0"
+    "@polystocks/chain": "0.1.0",
+    "@polystocks/core": "0.1.0"
   }
 }

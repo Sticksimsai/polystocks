@@ -1,6 +1,6 @@
-# umbrella
+# polystocks
 
-> Codename — final product name TBD.
+> Working name — final brand TBD.
 
 Attention-trading platform on Solana. Each public figure gets **one canonical
 token** launched on our own **Raydium LaunchLab** platform. 80% of trading fees

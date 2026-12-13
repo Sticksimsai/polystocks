@@ -1,5 +1,5 @@
-import type { Hyperliquid, LaunchLab } from "@umbrella/chain";
-import type { Db, Env, Logger } from "@umbrella/core";
+import type { Hyperliquid, LaunchLab } from "@polystocks/chain";
+import type { Db, Env, Logger } from "@polystocks/core";
 import type { Connection, Keypair } from "@solana/web3.js";
 
 /** Everything the engine's loops share. */

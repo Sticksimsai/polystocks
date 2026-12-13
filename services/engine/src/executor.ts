@@ -6,7 +6,7 @@ import {
   usdToMicros,
   type Subject,
   type TradeIntent,
-} from "@umbrella/core";
+} from "@polystocks/core";
 import { tradeBuyback } from "./buybacks.js";
 import { solUsd, usdToLamports, type EngineContext } from "./context.js";
 

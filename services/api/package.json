@@ -1,5 +1,5 @@
 {
-  "name": "@umbrella/api",
+  "name": "@polystocks/api",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -12,7 +12,7 @@
   "dependencies": {
     "@fastify/cors": "^10.0.0",
     "@fastify/rate-limit": "^10.2.0",
-    "@umbrella/core": "0.1.0",
+    "@polystocks/core": "0.1.0",
     "fastify": "^5.2.0"
   }
 }

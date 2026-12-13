@@ -18,7 +18,7 @@ export interface PredictionMarket {
   volumeUsd: number;
 }
 
-const UA = { "user-agent": "umbrella-attention-bot/0.1" };
+const UA = { "user-agent": "polystocks-attention-bot/0.1" };
 
 /** Latest headlines for a search phrase from Google News RSS. */
 export async function fetchHeadlines(query: string, limit = 15): Promise<Headline[]> {

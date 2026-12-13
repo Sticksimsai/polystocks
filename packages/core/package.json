@@ -1,5 +1,5 @@
 {
-  "name": "@umbrella/core",
+  "name": "@polystocks/core",
   "version": "0.1.0",
   "private": true,
   "type": "module",

@@ -1,6 +1,6 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
-import type { TradeIntent } from "@umbrella/core";
+import type { TradeIntent } from "@polystocks/core";
 
 const Decision = z.object({
   trades: z

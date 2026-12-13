@@ -1,6 +1,6 @@
 import { PublicKey, SystemProgram, Transaction, sendAndConfirmTransaction } from "@solana/web3.js";
-import { Hyperliquid, HyperliquidTreasury, connection, keypairFromSecret } from "@umbrella/chain";
-import { createLogger, createPool, loadEnv, migrate, repo, requireEnv, withTx, type Db, type Env } from "@umbrella/core";
+import { Hyperliquid, HyperliquidTreasury, connection, keypairFromSecret } from "@polystocks/chain";
+import { createLogger, createPool, loadEnv, migrate, repo, requireEnv, withTx, type Db, type Env } from "@polystocks/core";
 
 /**
  * Runs as a Render cron job (every 10 minutes) and exits.

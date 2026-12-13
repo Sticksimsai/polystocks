@@ -1,5 +1,5 @@
 import Anthropic from "@anthropic-ai/sdk";
-import { Hyperliquid, fetchHeadlines, fetchPolymarketEvent, type Headline, type PredictionMarket } from "@umbrella/chain";
+import { Hyperliquid, fetchHeadlines, fetchPolymarketEvent, type Headline, type PredictionMarket } from "@polystocks/chain";
 import {
   createLogger,
   createPool,
@@ -11,7 +11,7 @@ import {
   shutdownSignal,
   type Db,
   type Subject,
-} from "@umbrella/core";
+} from "@polystocks/core";
 import { decide } from "./decide.js";
 import { SYSTEM_PROMPT, buildUserMessage } from "./prompt.js";
 
