@@ -9,16 +9,18 @@
   },
   "workspaces": [
     "packages/*",
-    "services/*"
+    "services/*",
+    "apps/*"
   ],
   "scripts": {
-    "build": "npm run build --workspaces --if-present",
+    "build": "npm run build -w @polystocks/core -w @polystocks/chain -w @polystocks/api -w @polystocks/engine -w @polystocks/agent -w @polystocks/rebalancer",
     "typecheck": "tsc -b",
     "test": "vitest run",
     "lint": "tsc -b --pretty",
     "migrate": "npm run migrate -w @polystocks/core",
     "platform:create": "tsx scripts/create-platform.ts",
-    "subject:launch": "tsx scripts/launch-subject.ts"
+    "subject:launch": "tsx scripts/launch-subject.ts",
+    "build:web": "npm run build -w @polystocks/web"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",
