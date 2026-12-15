@@ -16,6 +16,28 @@ function App() {
       : route.page === "leaderboard" ? "Leaderboard · Polystocks" : "Polystocks: trade the people moving the markets";
   }, [route]);
 
+  // Cursor spotlight + gentle tilt on cards (one listener for the whole app).
+  useEffect(() => {
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    let last: HTMLElement | null = null;
+    const reset = (el: HTMLElement | null) => { if (el) { el.style.removeProperty("--rx"); el.style.removeProperty("--ry"); } };
+    const on = (e: PointerEvent) => {
+      const el = (e.target as HTMLElement | null)?.closest<HTMLElement>(".spot, .feature, .tilt") ?? null;
+      if (el !== last) { reset(last); last = el; }
+      if (!el) return;
+      const r = el.getBoundingClientRect();
+      const x = e.clientX - r.left, y = e.clientY - r.top;
+      el.style.setProperty("--mx", `${x}px`);
+      el.style.setProperty("--my", `${y}px`);
+      if (el.matches(".feature, .tilt")) {
+        el.style.setProperty("--rx", `${((0.5 - y / r.height) * 7).toFixed(2)}deg`);
+        el.style.setProperty("--ry", `${((x / r.width - 0.5) * 9).toFixed(2)}deg`);
+      }
+    };
+    addEventListener("pointermove", on, { passive: true });
+    return () => removeEventListener("pointermove", on);
+  }, []);
+
   // Deep links like #/home/how scroll to their section on first load.
   useEffect(() => {
     if (route.page === "home" && route.anchor) {

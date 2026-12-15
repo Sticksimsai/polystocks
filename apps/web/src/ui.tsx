@@ -213,16 +213,16 @@ export function Sparkline({ values, width = 120, height = 36, fill = false }: { 
   const xy = values.map((v, i) => [(i / (values.length - 1)) * width, height - 3 - ((v - min) / (max - min || 1)) * (height - 6)] as const);
   const pts = xy.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(" ");
   const up = values[values.length - 1]! >= values[0]!;
-  const c = up ? "#9BE36D" : "#FF7A63";
+  const c = up ? "#3DDC97" : "#FF6B6B";
   return (
     <svg width="100%" height={height} viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="none" aria-hidden="true" style={{ display: "block", maxWidth: fill ? "none" : width }}>
       {fill && (
         <>
           <defs><linearGradient id={gid} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={c} stopOpacity=".25" /><stop offset="1" stopColor={c} stopOpacity="0" /></linearGradient></defs>
-          <polygon points={`0,${height} ${pts} ${width},${height}`} fill={`url(#${gid})`} />
+          <polygon points={`0,${height} ${pts} ${width},${height}`} fill={`url(#${gid})`} style={{ animation: "fadeUp 1.2s .4s ease both" }} />
         </>
       )}
-      <polyline points={pts} fill="none" stroke={c} strokeWidth="1.6" vectorEffect="non-scaling-stroke" />
+      <polyline className="spark-line" pathLength={1} points={pts} fill="none" stroke={c} strokeWidth="1.8" vectorEffect="non-scaling-stroke" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   );
 }
