@@ -14,7 +14,7 @@ export default function Leaderboard() {
   const max = Math.max(1, ...rows.map((r) => Math.abs(r.realisedPnlUsd)));
 
   return (
-    <div className="wrap" style={{ paddingTop: 48, paddingBottom: 80 }}>
+    <div className="page" style={{ paddingTop: 48, paddingBottom: 80 }}>
       <div style={{ display: "flex", flexWrap: "wrap", gap: 16, alignItems: "flex-end", justifyContent: "space-between", marginBottom: 24 }}>
         <div>
           <span className="eyebrow">Leaderboard</span>
@@ -28,7 +28,7 @@ export default function Leaderboard() {
           </div>
         </div>
       </div>
-      <section className="glass">
+      <section className="card">
         <div className="tbl-wrap">
           <table className="tbl" style={{ minWidth: 720 }}>
             <thead><tr>
@@ -45,7 +45,7 @@ export default function Leaderboard() {
                   <td>
                     <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
                       <div style={{ flex: 1, height: 8, borderRadius: 999, background: "rgba(255,255,255,.06)", overflow: "hidden" }}>
-                        <div style={{ width: `${(Math.abs(r.realisedPnlUsd) / max) * 100}%`, height: "100%", borderRadius: 999, background: r.realisedPnlUsd >= 0 ? "linear-gradient(90deg,#5e9a35,#c6f07a)" : "var(--down)" }} />
+                        <div style={{ width: `${(Math.abs(r.realisedPnlUsd) / max) * 100}%`, height: "100%", borderRadius: 999, background: r.realisedPnlUsd >= 0 ? "var(--up)" : "var(--down)" }} />
                       </div>
                       <span className={`mono ${r.realisedPnlUsd >= 0 ? "up" : "down"}`} style={{ minWidth: 80, textAlign: "right" }}>{signedUsd(r.realisedPnlUsd)}</span>
                     </div>

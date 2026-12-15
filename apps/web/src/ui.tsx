@@ -132,6 +132,11 @@ const PATHS: Record<string, string> = {
   fire: "M12 3c1 4 5 5 5 10a5 5 0 0 1-10 0c0-3 2-4 2-7 2 1 3 2 3 4",
   back: "M15 6l-6 6 6 6",
   pulse: "M3 12h4l3-8 4 16 3-8h4",
+  bell: "M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15L6 16zM10 20a2 2 0 0 0 4 0",
+  user: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.5 20a7.5 7.5 0 0 1 15 0",
+  chev: "M9 6l6 6-6 6",
+  xlogo: "M4 4l16 16M20 4L4 20",
+  chart: "M4 19V5M4 19h16M8 15l4-4 3 3 5-6",
 };
 
 export function Icon({ name, size = 18, label }: { name: string; size?: number; label?: string }) {
@@ -143,19 +148,12 @@ export function Icon({ name, size = 18, label }: { name: string; size?: number; 
   );
 }
 
-export function Logo({ size = 26 }: { size?: number }) {
-  const gid = "lg" + useId().replace(/:/g, "");
+export function Logo({ size = 30, invert = false }: { size?: number; invert?: boolean }) {
   return (
     <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true">
-      <defs>
-        <radialGradient id={gid} cx="35%" cy="30%">
-          <stop offset="0" stopColor="#F4FFE0" />
-          <stop offset=".55" stopColor="#B8E772" />
-          <stop offset="1" stopColor="#3E6A2A" />
-        </radialGradient>
-      </defs>
-      <circle cx="16" cy="16" r="14" fill={`url(#${gid})`} />
-      <ellipse cx="16" cy="16" rx="15.5" ry="5" fill="none" stroke="#F4FFE0" strokeOpacity=".7" transform="rotate(-18 16 16)" />
+      <circle cx="16" cy="16" r="15" fill={invert ? "#0A0A0A" : "#F4F4F2"} />
+      <path d="M8 20.5l5-5 3.6 2.9L24 11" stroke={invert ? "#F4F4F2" : "#0A0A0A"} strokeWidth="2.8" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+      <circle cx="24" cy="11" r="2.2" fill="#4ADE80" />
     </svg>
   );
 }
@@ -171,37 +169,40 @@ export function WhiteButton({ to, children, onClick }: { to?: string; children: 
 
 export function TopBar({ route }: { route: Route }) {
   const [q, setQ] = useState("");
-  const [scrolled, setScrolled] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
   useEffect(() => {
-    const on = () => setScrolled(scrollY > 10);
-    on();
-    addEventListener("scroll", on, { passive: true });
-    return () => removeEventListener("scroll", on);
+    const on = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement | null;
+      if (e.key === "/" && t?.tagName !== "INPUT" && t?.tagName !== "TEXTAREA") { e.preventDefault(); input.current?.focus(); }
+    };
+    addEventListener("keydown", on);
+    return () => removeEventListener("keydown", on);
   }, []);
   return (
-    <header className={`topbar${scrolled ? " scrolled" : ""}`}>
-      <div className="wrap">
+    <header className="topbar">
+      <div className="page">
         <a className="brand" href={href.home}><Logo />Polystocks</a>
-        <nav className="navpill" aria-label="Main">
+        <nav className="nav" aria-label="Main">
           <a href={href.home} aria-current={route.page === "home" ? "page" : undefined}>Home</a>
-          <a href={href.section("people")}>Markets</a>
-          <a href={href.section("how")}>How it works</a>
+          <a href={href.section("markets")}>Markets</a>
+          <a href={href.section("wire")}>Live wire</a>
           <a href={href.leaderboard} aria-current={route.page === "leaderboard" ? "page" : undefined}>Leaderboard</a>
+          <a href={href.section("how")}>How it works</a>
         </nav>
-        <div className="right">
-          <form className="search" role="search" onSubmit={(e) => { e.preventDefault(); if (q.trim()) location.hash = href.terminal(q.trim().toLowerCase().replace(/^\$/, "")); }}>
-            <Icon name="search" size={15} />
-            <label className="sr" htmlFor="q">Find a person or ticker</label>
-            <input id="q" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find a person" />
-          </form>
-          <button className="btn btn-white no-arrow" type="button" style={{ height: 40 }}>Connect</button>
-        </div>
+        <form className="search" role="search" onSubmit={(e) => { e.preventDefault(); if (q.trim()) location.hash = href.terminal(q.trim().toLowerCase().replace(/^\$/, "").split(" ")[0]!); }}>
+          <Icon name="search" size={18} />
+          <label className="sr" htmlFor="q">Search people or tickers</label>
+          <input ref={input} id="q" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search" />
+          <span className="kbd" aria-hidden="true">/</span>
+        </form>
+        <button className="iconbtn" type="button" aria-label="Notifications"><Icon name="bell" size={20} /></button>
+        <button className="avatar-btn" type="button" aria-label="Connect wallet"><Icon name="user" size={18} /></button>
       </div>
     </header>
   );
 }
 
-export function Avatar({ id, name, size = 38 }: { id: string; name: string; size?: number }) {
+export function Avatar({ id, name, size = 36 }: { id: string; name: string; size?: number }) {
   return <span className="avatar" style={{ ...avatarStyle(id), width: size, height: size, fontSize: size * 0.34 }}>{initials(name)}</span>;
 }
 

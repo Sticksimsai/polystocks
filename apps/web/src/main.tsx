@@ -3,7 +3,7 @@ import { createRoot } from "react-dom/client";
 import Home from "./pages/Home";
 import Leaderboard from "./pages/Leaderboard";
 import Terminal from "./pages/Terminal";
-import Stars from "./Stars";
+
 import { TopBar, useRoute } from "./ui";
 import "./styles.css";
 
@@ -26,7 +26,7 @@ function App() {
 
   return (
     <>
-      <Stars />
+
       <TopBar route={route} />
       <main>
         {route.page === "home" && <Home />}

@@ -149,3 +149,31 @@ export async function fetchLeaderboard(days = 30): Promise<Result<LeaderRow[]>> 
 export async function fetchHealth(): Promise<{ ok: boolean; mode?: string } | null> {
   return get("/health");
 }
+
+// ---------------- live signals (always real; never demo) ----------------
+
+export interface Headline { title: string; source: string; url: string; publishedAt: string }
+export interface PMarket { question: string; outcomes: { name: string; prob: number }[]; volumeUsd: number; volume24hUsd: number; url: string; endDate: string | null }
+export interface Post { id: string; text: string; author: string; handle: string; avatar: string | null; url: string; createdAt: string; likes: number; reposts: number }
+export interface Who { id: string; name: string; ticker: string }
+
+export interface Signals {
+  person: Who & { xHandle: string | null };
+  news: Headline[];
+  markets: PMarket[];
+  posts: Post[];
+  xEnabled: boolean;
+  prices: Record<string, number>;
+  at: string;
+}
+
+export interface Wire {
+  news: (Headline & { person: Who })[];
+  markets: (PMarket & { person: Who })[];
+  posts: (Post & { person: Who })[];
+  xEnabled: boolean;
+  at: string;
+}
+
+export const fetchSignals = (id: string) => get<Signals>(`/v1/signals/${encodeURIComponent(id)}`);
+export const fetchWire = () => get<Wire>("/v1/wire");
