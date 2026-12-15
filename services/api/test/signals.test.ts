@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cached, parseRss } from "../src/signals.js";
+import { cached, parseRss, sentiment } from "../src/signals.js";
 
 describe("parseRss", () => {
   it("extracts headlines, strips the trailing source, decodes entities", () => {
@@ -11,7 +11,7 @@ describe("parseRss", () => {
     </channel></rss>`;
     const out = parseRss(xml, 10);
     expect(out).toHaveLength(2);
-    expect(out[0]).toEqual({ title: "Tesla & SpaceX update", source: "Reuters", url: "https://x.test/a", publishedAt: "2026-12-14T10:00:00.000Z" });
+    expect(out[0]).toMatchObject({ title: "Tesla & SpaceX update", source: "Reuters", url: "https://x.test/a", publishedAt: "2026-12-14T10:00:00.000Z", call: "watch" });
     expect(out[1]!.title).toBe("Second story");
   });
 
@@ -37,5 +37,17 @@ describe("cached", () => {
     await expect(cached("k2", 1000, bad)).rejects.toThrow("boom");
     await expect(cached("k2", 1000, bad)).rejects.toThrow("boom");
     expect(calls).toBe(2);
+  });
+});
+
+describe("sentiment", () => {
+  it("reads bullish headlines as calls", () => {
+    expect(sentiment("Tesla shares climb as robotaxi expansion widens").call).toBe("call");
+  });
+  it("reads bearish headlines as puts", () => {
+    expect(sentiment("Nvidia probe widens as alleged smuggler charged").call).toBe("put");
+  });
+  it("leaves neutral headlines as watch", () => {
+    expect(sentiment("Who will represent Pakistan in Beast Games?").call).toBe("watch");
   });
 });

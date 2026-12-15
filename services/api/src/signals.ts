@@ -22,7 +22,8 @@ export const PROFILES: Profile[] = [
   { id: "mrbeast", name: "MrBeast", ticker: "MRBEAST", keywords: ["MrBeast"], xHandle: "MrBeast", polymarketQuery: "MrBeast", perps: [] },
 ];
 
-export interface Headline { title: string; source: string; url: string; publishedAt: string }
+export type Call = "call" | "put" | "watch";
+export interface Headline { title: string; source: string; url: string; publishedAt: string; call: Call; score: number; breaking: boolean }
 export interface Market { question: string; outcomes: { name: string; prob: number }[]; volumeUsd: number; volume24hUsd: number; url: string; endDate: string | null }
 export interface Post { id: string; text: string; author: string; handle: string; avatar: string | null; url: string; createdAt: string; likes: number; reposts: number }
 
@@ -50,6 +51,22 @@ async function getJson<T>(url: string, init?: RequestInit, timeoutMs = 8000): Pr
 
 // ---------------- news (Google News RSS) ----------------
 
+// ---------------- headline sentiment → call / put ----------------
+// A small finance lexicon. Deliberately simple and transparent: the site
+// labels these as a read of the headline, not a trade recommendation.
+const BULL = ["surge", "soar", "jump", "climb", "rally", "beat", "beats", "record", "gain", "gains", "rise", "rises", "rising", "up", "win", "wins", "won", "approve", "approved", "approval", "launch", "launches", "deal", "partnership", "boost", "boosts", "strong", "growth", "profit", "upgrade", "upgraded", "breakthrough", "expands", "expansion", "tops", "best", "bullish", "higher", "success", "successful", "acquire", "invest", "investment", "funding", "raises", "milestone", "praise", "backs", "endorse", "endorses", "first"];
+const BEAR = ["fall", "falls", "drop", "drops", "plunge", "plunges", "slump", "crash", "sink", "sinks", "tumble", "miss", "misses", "loss", "losses", "lawsuit", "sue", "sued", "probe", "investigation", "fraud", "scandal", "ban", "banned", "fine", "fined", "recall", "delay", "delayed", "cut", "cuts", "layoff", "layoffs", "fire", "fired", "resign", "resigns", "quit", "decline", "declines", "weak", "warning", "warns", "downgrade", "downgraded", "bearish", "lower", "fail", "fails", "failed", "attack", "criticism", "slams", "smuggler", "smuggling", "alleged", "accused", "charges", "crisis", "war", "tariff", "tariffs", "threat", "threatens", "out"];
+
+export function sentiment(title: string): { call: Call; score: number } {
+  const words = title.toLowerCase().replace(/[^a-z0-9\s'-]/g, " ").split(/\s+/);
+  let score = 0;
+  for (const w of words) {
+    if (BULL.includes(w)) score += 1;
+    if (BEAR.includes(w)) score -= 1;
+  }
+  return { call: score > 0 ? "call" : score < 0 ? "put" : "watch", score };
+}
+
 export function parseRss(xml: string, limit: number): Headline[] {
   const tag = (s: string, name: string) =>
     (s.match(new RegExp(`<${name}[^>]*>([\\s\\S]*?)</${name}>`))?.[1] ?? "").replace(/^<!\[CDATA\[|\]\]>$/g, "").trim();
@@ -60,7 +77,9 @@ export function parseRss(xml: string, limit: number): Headline[] {
     let title = decode(tag(it, "title"));
     if (source && title.endsWith(` - ${source}`)) title = title.slice(0, -(source.length + 3));
     const pub = tag(it, "pubDate");
-    return { title, source, url: tag(it, "link"), publishedAt: pub ? new Date(pub).toISOString() : new Date().toISOString() };
+    const publishedAt = pub ? new Date(pub).toISOString() : new Date().toISOString();
+    const { call, score } = sentiment(title);
+    return { title, source, url: tag(it, "link"), publishedAt, call, score, breaking: Date.now() - Date.parse(publishedAt) < 90 * 60_000 };
   });
 }
 
@@ -76,7 +95,7 @@ export function news(keywords: string[], limit = 12): Promise<Headline[]> {
       .filter((h) => { const k = h.title.toLowerCase().slice(0, 70); if (seen.has(k)) return false; seen.add(k); return true; })
       .sort((a, b) => b.publishedAt.localeCompare(a.publishedAt))
       .slice(0, limit);
-  });
+  }).then((list) => list.map((h) => ({ ...h, breaking: Date.now() - Date.parse(h.publishedAt) < 90 * 60_000 })));
 }
 
 // ---------------- Polymarket (public search, read-only) ----------------

@@ -76,11 +76,10 @@ services:
         name: Cache-Control
         value: public, max-age=31536000, immutable
     envVars:
-      - key: VITE_API_HOST
-        fromService:
-          type: web
-          name: polystocks-api
-          property: host
+      # Public URL: the browser must reach the API over the internet,
+      # not Render's private network.
+      - key: VITE_API_URL
+        value: https://polystocks-api-ssh9.onrender.com
 
   - type: web
     name: polystocks-api
