@@ -137,6 +137,7 @@ const PATHS: Record<string, string> = {
   chev: "M9 6l6 6-6 6",
   xlogo: "M4 4l16 16M20 4L4 20",
   chart: "M4 19V5M4 19h16M8 15l4-4 3 3 5-6",
+  check: "M5 12.5l4.5 4.5L19 7.5",
 };
 
 export function Icon({ name, size = 18, label }: { name: string; size?: number; label?: string }) {
@@ -183,11 +184,11 @@ export function TopBar({ route }: { route: Route }) {
       <div className="page">
         <a className="brand" href={href.home}><Logo />Polystocks</a>
         <nav className="nav" aria-label="Main">
-          <a href={href.home} aria-current={route.page === "home" ? "page" : undefined}>Home</a>
-          <a href={href.section("markets")}>Markets</a>
-          <a href={href.section("wire")}>Live wire</a>
-          <a href={href.leaderboard} aria-current={route.page === "leaderboard" ? "page" : undefined}>Leaderboard</a>
-          <a href={href.section("how")}>How it works</a>
+          <a style={{ ["--d" as string]: ".05s" }} href={href.home} aria-current={route.page === "home" ? "page" : undefined}>Home</a>
+          <a style={{ ["--d" as string]: ".1s" }} href={href.section("markets")}>Markets</a>
+          <a style={{ ["--d" as string]: ".15s" }} href={href.section("wire")}>Live wire</a>
+          <a style={{ ["--d" as string]: ".2s" }} href={href.leaderboard} aria-current={route.page === "leaderboard" ? "page" : undefined}>Leaderboard</a>
+          <a style={{ ["--d" as string]: ".25s" }} href={href.section("how")}>How it works</a>
         </nav>
         <form className="search" role="search" onSubmit={(e) => { e.preventDefault(); if (q.trim()) location.hash = href.terminal(q.trim().toLowerCase().replace(/^\$/, "").split(" ")[0]!); }}>
           <Icon name="search" size={18} />

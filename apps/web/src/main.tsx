@@ -4,6 +4,7 @@ import Home from "./pages/Home";
 import Leaderboard from "./pages/Leaderboard";
 import Terminal from "./pages/Terminal";
 
+import Intro from "./Intro";
 import { TopBar, useRoute } from "./ui";
 import "./styles.css";
 
@@ -49,6 +50,7 @@ function App() {
   return (
     <>
 
+      <Intro />
       <TopBar route={route} />
       <main>
         {route.page === "home" && <Home />}
