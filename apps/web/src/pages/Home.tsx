@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
-import { fetchSubjects, type PMarket, type Post, type SubjectRow, type Who, type Wire } from "../api";
-import { candles, demoTrades, person, rng } from "../demo";
+import { fetchSubjects, type Post, type SubjectRow, type Who, type Wire } from "../api";
+import { candles, stats } from "../demo";
+import Markets from "../Markets";
+import { PMCard } from "./Terminal";
 import { BOOT } from "../Intro";
 import LiveLoop from "../LiveLoop";
 import { useWire, type Live } from "../hooks";
 import {
-  Avatar, DemoNote, Icon, Logo, Sparkline, ago, compactUsd, href, pct, price, signedUsd, sol, usd, useNow, useReveal,
+  Avatar, Icon, Logo, Sparkline, ago, compactUsd, href, useNow, useReveal,
 } from "../ui";
 
 export default function Home() {
@@ -26,14 +28,10 @@ export default function Home() {
     <div className="page" ref={ref}>
       <Hero rows={rows} wire={wire.data} demo={demo} />
       <Marquee wire={wire.data} />
-      <Features rows={rows} wire={wire} />
+      <Kpis rows={rows} wire={wire.data} />
       <Markets rows={rows} wire={wire.data} demo={demo} />
       <How />
       <LiveWire rows={rows} wire={wire} />
-      <footer className="footer">
-        <span>© Polystocks · one official token per person · fees fund each person's treasury</span>
-        <span>Tokens are not shares and give no claim on any person or company. Trading is risky.</span>
-      </footer>
     </div>
   );
 }
@@ -66,85 +64,38 @@ function Hero({ rows, wire }: { rows: SubjectRow[]; wire: Wire | null; demo: boo
   );
 }
 
-/* ============================== FEATURE CARDS ============================== */
+/* ============================== KPI BAND ============================== */
 
-function Features({ rows, wire }: { rows: SubjectRow[]; wire: Live<Wire> }) {
-  const w = wire.data;
-  const trades = useMemo(() => demoTrades("elon").slice(0, 4), []);
-  const bought = rows.reduce((s, r) => s + r.boughtBack24hSol, 0);
-  const heat = useMemo(() => { const r = rng("heat"); return Array.from({ length: 35 }, () => r()); }, []);
-  const now = useNow(15_000);
-  const [off, setOff] = useState(0);
+export function Kpis({ rows, wire }: { rows: SubjectRow[]; wire: Wire | null }) {
   const [extra, setExtra] = useState(0);
   useEffect(() => {
-    const t = setInterval(() => { setOff((o) => o + 1); setExtra((e) => +(e + 0.4 + Math.random() * 1.4).toFixed(2)); }, 3200);
+    const t = setInterval(() => setExtra((e) => +(e + 0.3 + Math.random() * 1.2).toFixed(2)), 3200);
     return () => clearInterval(t);
   }, []);
-  const newsRot = w ? Array.from({ length: Math.min(4, w.news.length) }, (_, i) => w.news[(off + i) % w.news.length]!) : [];
-
+  const tre = rows.reduce((s, r) => s + r.equityUsd, 0);
+  const bought = rows.reduce((s, r) => s + r.boughtBack24hSol, 0) + extra;
+  const vol = rows.reduce((s, r) => s + stats(r.id).vol24, 0);
+  const calls = wire?.news.filter((n) => n.call === "call").length ?? 0;
+  const puts = wire?.news.filter((n) => n.call === "put").length ?? 0;
+  const items: [string, string, string, number[] | null, string?][] = [
+    ["Treasuries", compactUsd(tre), `${rows.length} people`, candles("kpi-t", 30, 3600).map((c) => c.close)],
+    ["24h volume", compactUsd(vol), "Preview until launch", candles("kpi-v", 30, 3600).map((c) => c.close)],
+    ["Bought back today", `${bought.toFixed(1)} SOL`, "100% burned", null, "tick"],
+    ["Headlines tracked", wire ? String(wire.news.length) : "—", wire ? `${calls} calls · ${puts} puts` : "Connecting…", null],
+  ];
   return (
-    <div className="features">
-      <a className="feature reveal d1" href={href.section("wire")}>
-        <div className="preview spot">
-          <div className="eyebrow" style={{ display: "flex", justifyContent: "space-between", marginBottom: 6 }}><span>Headlines</span><span className="pill pill-up" style={{ height: 20 }}><span className="dot" />live</span></div>
-          {w ? newsRot.map((n, i) => (
-            <div key={`${off}-${i}`} className={`mini-row${i === 0 ? " cycle-in" : ""}`}><span style={{ color: "var(--muted)", width: 68, flex: "none" }}>${n.person.ticker}</span><span className="clamp1">{n.title}</span></div>
-          )) : <Skel rows={4} />}
+    <div className="kpis">
+      {items.map(([k, v, sub, sp, t]) => (
+        <div key={k} className="kpi">
+          <div className="k">{k}</div>
+          <div className={`v num${t ? " tick-up" : ""}`} key={t ? v : undefined}>{v}</div>
+          <div className="sub">{sub}</div>
+          {sp && <div className="kpi-sp"><Sparkline values={sp} width={140} height={34} /></div>}
+          {k === "Headlines tracked" && wire && (
+            <div className="kpi-bar"><span className="c" style={{ flex: calls || 0.01 }} /><span className="w" style={{ flex: Math.max(0.01, wire.news.length - calls - puts) }} /><span className="p" style={{ flex: puts || 0.01 }} /></div>
+          )}
         </div>
-        <h3><span className="ico-sq"><Icon name="news" size={16} /></span>Read the news</h3><p>Live headlines for every name</p>
-      </a>
-
-      <a className="feature reveal d2" href={href.section("wire")}>
-        <div className="preview spot">
-          <div className="eyebrow" style={{ marginBottom: 8 }}>Polymarket</div>
-          {w ? w.markets.slice(0, 2).map((m, i) => <MiniOdds key={i} m={m} />) : <Skel rows={4} />}
-        </div>
-        <h3><span className="ico-sq"><Icon name="chart" size={16} /></span>Follow the odds</h3><p>Prediction markets in real time</p>
-      </a>
-
-      <a className="feature reveal d3" href={href.section("wire")}>
-        <div className="preview spot">
-          <div className="eyebrow" style={{ marginBottom: 8 }}>Posts on X</div>
-          {w?.xEnabled && w.posts[0] ? (
-            <PostCard p={w.posts[0]} who={w.posts[0].person} now={now} compact />
-          ) : w && !w.xEnabled ? (
-            <div style={{ display: "grid", placeItems: "center", height: 150, textAlign: "center", color: "var(--muted)", fontSize: 14 }}>
-              <div><Icon name="xlogo" size={28} /><div style={{ marginTop: 10 }}>Posts appear here once<br />the X feed is connected</div></div>
-            </div>
-          ) : <Skel rows={4} />}
-        </div>
-        <h3><span className="ico-sq"><Icon name="xlogo" size={14} /></span>Watch their posts</h3><p>Every post, as it lands</p>
-      </a>
-
-      <a className="feature reveal d4" href={href.terminal("elon")}>
-        <div className="preview spot">
-          <div className="eyebrow" style={{ display: "flex", justifyContent: "space-between", marginBottom: 6 }}><span>$ELON treasury</span><span>Preview</span></div>
-          {trades.map((t) => (
-            <div key={t.id} className="mini-row">
-              <span className={`tag ${t.side === "long" ? "tag-long" : t.side === "short" ? "tag-short" : "tag-close"}`} style={{ minWidth: 50 }}>{t.side.toUpperCase()}</span>
-              <span style={{ flex: 1 }}>{t.market}</span>
-              <span className={`num ${t.realisedPnlUsd == null ? "muted" : t.realisedPnlUsd >= 0 ? "up" : "down"}`}>{t.realisedPnlUsd == null ? usd(t.notionalUsd) : signedUsd(t.realisedPnlUsd)}</span>
-            </div>
-          ))}
-        </div>
-        <h3><span className="ico-sq"><Icon name="pulse" size={16} /></span>See the trades</h3><p>Every trade, with its reason</p>
-      </a>
-
-      <a className="feature reveal d5" href={href.leaderboard}>
-        <div className="preview spot" style={{ display: "grid", gridTemplateColumns: "1fr 1.2fr", gap: 14, alignItems: "center" }}>
-          <div>
-            <div className="eyebrow">Today</div>
-            <div key={extra} className="num up tick-up" style={{ fontSize: 26, fontWeight: 600, marginTop: 4 }}>{(bought + extra).toFixed(1)}</div>
-            <div className="eyebrow">SOL bought back</div>
-            <div className="num" style={{ fontSize: 20, fontWeight: 600, marginTop: 10 }}>100%</div>
-            <div className="eyebrow">burned</div>
-          </div>
-          <div className="heat" aria-hidden="true">
-            {heat.map((v, i) => <i key={i} className={v > 0.25 ? "on" : undefined} style={{ background: v > 0.25 ? `rgba(74,222,128,${0.2 + v * 0.65})` : undefined, animationDelay: `${(i % 7) * 0.18 + Math.floor(i / 7) * 0.1}s` }} />)}
-          </div>
-        </div>
-        <h3><span className="ico-sq"><Icon name="fire" size={16} /></span>Every buyback</h3><p>Bought, burned, on the record</p>
-      </a>
+      ))}
     </div>
   );
 }
@@ -153,100 +104,28 @@ function Skel({ rows }: { rows: number }) {
   return <div style={{ display: "grid", gap: 12, marginTop: 6 }}>{Array.from({ length: rows }, (_, i) => <div key={i} className="skel" style={{ height: 12, width: `${90 - i * 12}%` }} />)}</div>;
 }
 
-function MiniOdds({ m }: { m: PMarket }) {
-  return (
-    <div style={{ marginBottom: 12 }}>
-      <div className="clamp1" style={{ fontSize: 13, fontWeight: 500 }}>{m.question}</div>
-      <div className="odds" style={{ marginTop: 6 }}>
-        {m.outcomes.slice(0, 2).map((o) => (
-          <div key={o.name} className="o">
-            <span className="clamp1 muted">{o.name}</span><strong className="num" style={{ textAlign: "right" }}>{Math.round(o.prob * 100)}%</strong>
-            <div className="bar"><span style={{ width: `${o.prob * 100}%` }} /></div>
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-/* ============================== MARKETS ============================== */
-
-function Markets({ rows, wire, demo }: { rows: SubjectRow[]; wire: Wire | null; demo: boolean }) {
-  return (
-    <section id="markets" className="section" aria-labelledby="mk-h">
-      <div className="section-title reveal">
-        <div><div className="kicker-chip"><span className="dot" />Every official token</div><h2 id="mk-h">Markets</h2><p>One official token per person. Click any row to trade.</p></div>
-        <DemoNote demo={demo}>Preview prices</DemoNote>
-      </div>
-      <div className="card spot reveal d1">
-        <div className="tbl-wrap">
-          <table className="tbl" style={{ minWidth: 1000 }}>
-            <thead><tr>
-              <th scope="col">Person</th><th scope="col" className="r">Price</th><th scope="col" className="r">24h</th><th scope="col">7d</th>
-              <th scope="col" className="r">Treasury</th><th scope="col" className="r">Bought back 24h</th><th scope="col" style={{ width: "30%" }}>In the news</th>
-            </tr></thead>
-            <tbody>
-              {rows.map((r) => {
-                const p = person(r.id);
-                const spark = candles(r.id, 42, 4 * 3600).map((c) => c.close);
-                const n = wire?.news.find((x) => x.person.id === r.id);
-                return (
-                  <tr key={r.id} onClick={() => (location.hash = href.terminal(r.id))} style={{ cursor: "pointer" }}>
-                    <th scope="row">
-                      <a className="rowlink" href={href.terminal(r.id)}>
-                        <Avatar id={r.id} name={r.name} />
-                        <span><span style={{ display: "block", fontWeight: 600 }}>{r.name}</span><span className="muted" style={{ fontSize: 13 }}>${r.ticker}{r.halted ? " · paused" : ""}</span></span>
-                      </a>
-                    </th>
-                    <td className="r">{price(p?.price ?? 0)}</td>
-                    <td className={`r ${r.dayChangePct >= 0 ? "up" : "down"}`}>{pct(r.dayChangePct)}</td>
-                    <td style={{ width: 130 }}><Sparkline values={spark} width={120} height={32} /></td>
-                    <td className="r">{usd(r.equityUsd)}</td>
-                    <td className="r">{sol(r.boughtBack24hSol)}</td>
-                    <td style={{ whiteSpace: "normal", maxWidth: 360 }}>
-                      {n ? <a href={n.url} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()} className="clamp1" style={{ color: "var(--muted)" }}>{n.title}</a> : <span className="skel" style={{ display: "block", height: 12, width: "80%" }} />}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      </div>
-    </section>
-  );
-}
-
 /* ============================== HOW ============================== */
 
 function How() {
-  const steps = [
-    ["01", "You buy $ELON", "Every trade pays a 1.5% fee."],
-    ["02", "80% funds his treasury", "The other 20% runs the platform."],
-    ["03", "It trades his news", "Long on good headlines, short on bad. Max 10% per trade."],
-    ["04", "Wins buy $ELON back", "Every 20–70 seconds, then the tokens are burned."],
+  const steps: [string, string, string, string][] = [
+    ["news", "You trade $ELON", "Buy or sell on Raydium. Every trade pays a 1.5% fee.", "fees"],
+    ["vault", "80% funds his treasury", "The fee is split 80/20. The treasury gets the 80%.", "fees"],
+    ["pulse", "The AI trades his news", "Long on good headlines, short on bad, on Hyperliquid. Hard limits on every trade.", "ai-trader"],
+    ["fire", "Wins buy $ELON back", "40% of every profit buys instantly. A drip buys every 20–70s. All of it is burned.", "buybacks"],
   ];
   return (
     <section id="how" className="section" aria-labelledby="how-h">
-      <div className="section-title reveal"><div><div className="kicker-chip"><span className="dot" />The loop</div><h2 id="how-h">How it works</h2><p>Same loop for every person. Elon is the example.</p></div></div>
-      <div className="features" style={{ gridTemplateColumns: "repeat(4, minmax(0, 1fr))", marginTop: 0 }}>
-        {steps.map(([n, t, b], i) => (
-          <div key={n} className={`reveal d${i + 1}`}>
-            <div className="card how-card spot tilt lift" style={{ height: "100%" }}>
-              <span className="step-n num">{n}</span>
-              <div style={{ fontSize: 22, fontWeight: 600, letterSpacing: "-0.02em", margin: "28px 0 6px" }}>{t}</div>
-              <div className="muted">{b}</div>
-              <div className="how-art" aria-hidden="true">
-                {Array.from({ length: 12 }, (_, j) => {
-                  const h = [[3, 5, 4, 6, 5, 7, 6, 8, 7, 9, 8, 10], [10, 10, 10, 10, 10, 10, 10, 10, 2, 2, 2, 2], [4, 6, 3, 7, 5, 8, 4, 9, 6, 10, 7, 11], [8, 6, 7, 5, 6, 4, 5, 3, 4, 2, 3, 1]][i]![j]!;
-                  const on = i === 1 ? j < 8 : i === 3 ? j > 7 : j > 8;
-                  return <span key={j} style={{ flex: 1, height: `${h * 4}px`, borderRadius: 3, background: on ? (i === 3 ? "var(--up)" : "var(--text)") : "#262626", animation: `grow .8s ${j * 0.04}s cubic-bezier(.2,.8,.2,1) both`, transformOrigin: "bottom" }} />;
-                })}
-              </div>
-            </div>
-          </div>
+      <div className="section-title"><div><h2 id="how-h">How it works</h2><p>Same loop for every person. Elon is the example.</p></div><a className="btn btn-sm" href={href.docs("how-it-works")}>Read the docs <Icon name="right" size={14} /></a></div>
+      <ol className="steps">
+        {steps.map(([ic, t, b, doc], i) => (
+          <li key={t} className="step">
+            <div className="step-top"><span className="step-i"><Icon name={ic} size={16} /></span><span className="step-n num">0{i + 1}</span></div>
+            <h3>{t}</h3>
+            <p>{b}</p>
+            <a href={href.docs(doc)} className="step-l">Learn more <Icon name="right" size={12} /></a>
+          </li>
         ))}
-      </div>
+      </ol>
     </section>
   );
 }
@@ -292,20 +171,7 @@ function LiveWire({ rows, wire }: { rows: SubjectRow[]; wire: Live<Wire> }) {
           <div className="card-head"><h3><span className="ico-sq"><Icon name="chart" size={14} /></span>Polymarket</h3><span className="muted" style={{ fontSize: 13 }}>Live odds</span></div>
           <ul className="list scroll">
             {w ? f(w.markets).map((m, i) => (
-              <li key={i}>
-                <a href={m.url} target="_blank" rel="noreferrer" style={{ display: "block" }}>
-                  <div className="who"><Avatar id={m.person.id} name={m.person.name} size={18} />${m.person.ticker} · {compactUsd(m.volumeUsd)} volume</div>
-                  <div className="hl" style={{ marginTop: 4, fontWeight: 500 }}>{m.question}</div>
-                  <div className="odds">
-                    {m.outcomes.slice(0, 3).map((o) => (
-                      <div key={o.name} className="o">
-                        <span className="clamp1 muted">{o.name}</span><strong className="num" style={{ textAlign: "right" }}>{(o.prob * 100).toFixed(o.prob < 0.1 ? 1 : 0)}%</strong>
-                        <div className="bar"><span style={{ width: `${o.prob * 100}%` }} /></div>
-                      </div>
-                    ))}
-                  </div>
-                </a>
-              </li>
+              <li key={i} className="pm-li"><PMCard m={m} who={`$${m.person.ticker}`} /></li>
             )) : <li><Skel rows={6} /></li>}
             {w && !f(w.markets).length && <li className="empty">No open markets right now.</li>}
           </ul>
@@ -372,8 +238,3 @@ function Marquee({ wire }: { wire: Wire | null }) {
   );
 }
 
-function ripple(e: React.PointerEvent<HTMLButtonElement>) {
-  const r = e.currentTarget.getBoundingClientRect();
-  e.currentTarget.style.setProperty("--px", `${e.clientX - r.left}px`);
-  e.currentTarget.style.setProperty("--py", `${e.clientY - r.top}px`);
-}

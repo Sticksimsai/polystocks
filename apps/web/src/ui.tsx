@@ -4,13 +4,18 @@ import { avatarStyle, initials } from "./demo";
 
 // ---------------- routing (hash based: works on any static host) ----------------
 
-export type Route = { page: "home"; anchor?: string } | { page: "terminal"; id: string } | { page: "leaderboard" } | { page: "brand" };
+export type Route = { page: "home"; anchor?: string } | { page: "terminal"; id: string } | { page: "leaderboard" } | { page: "brand" } | { page: "markets" } | { page: "docs"; slug: string; anchor?: string };
 
 function parse(hash: string): Route {
   const h = hash.replace(/^#\/?/, "");
   if (h.startsWith("t/")) return { page: "terminal", id: decodeURIComponent(h.slice(2)) };
   if (h === "leaderboard") return { page: "leaderboard" };
   if (h === "brand") return { page: "brand" };
+  if (h === "markets") return { page: "markets" };
+  if (h === "docs" || h.startsWith("docs/")) {
+    const [slug, anchor] = h.slice(5).split("#");
+    return { page: "docs", slug: slug || "introduction", anchor };
+  }
   if (h.startsWith("home/")) return { page: "home", anchor: h.slice(5) };
   return { page: "home" };
 }
@@ -22,6 +27,8 @@ export function useRoute(): Route {
       const r = parse(location.hash);
       setRoute(r);
       if (r.page === "home" && r.anchor) {
+        setTimeout(() => document.getElementById(r.anchor!)?.scrollIntoView({ behavior: "smooth" }), 60);
+      } else if (r.page === "docs" && r.anchor) {
         setTimeout(() => document.getElementById(r.anchor!)?.scrollIntoView({ behavior: "smooth" }), 60);
       } else window.scrollTo(0, 0);
     };
@@ -37,6 +44,8 @@ export const href = {
   terminal: (id: string) => `#/t/${encodeURIComponent(id)}`,
   leaderboard: "#/leaderboard",
   brand: "#/brand",
+  markets: "#/markets",
+  docs: (slug = "introduction") => `#/docs/${slug}`,
 };
 
 // ---------------- formatting ----------------
@@ -186,12 +195,11 @@ export function TopBar({ route }: { route: Route }) {
       <div className="page">
         <a className="brand" href={href.home}><Logo />Polystocks</a>
         <nav className="nav" aria-label="Main">
-          <a style={{ ["--d" as string]: ".05s" }} href={href.home} aria-current={route.page === "home" ? "page" : undefined}>Home</a>
-          <a style={{ ["--d" as string]: ".1s" }} href={href.section("markets")}>Markets</a>
-          <a style={{ ["--d" as string]: ".15s" }} href={href.section("wire")}>Live wire</a>
-          <a style={{ ["--d" as string]: ".2s" }} href={href.leaderboard} aria-current={route.page === "leaderboard" ? "page" : undefined}>Leaderboard</a>
-          <a style={{ ["--d" as string]: ".25s" }} href={href.section("how")}>How it works</a>
-          <a style={{ ["--d" as string]: ".3s" }} href={href.brand} aria-current={route.page === "brand" ? "page" : undefined}>Brand</a>
+          <a style={{ ["--d" as string]: ".05s" }} href={href.markets} aria-current={route.page === "markets" || route.page === "terminal" ? "page" : undefined}>Markets</a>
+          <a style={{ ["--d" as string]: ".1s" }} href={href.section("wire")}>Live wire</a>
+          <a style={{ ["--d" as string]: ".15s" }} href={href.leaderboard} aria-current={route.page === "leaderboard" ? "page" : undefined}>Leaderboard</a>
+          <a style={{ ["--d" as string]: ".2s" }} href={href.docs()} aria-current={route.page === "docs" ? "page" : undefined}>Docs</a>
+          <a style={{ ["--d" as string]: ".25s" }} href={href.brand} aria-current={route.page === "brand" ? "page" : undefined}>Brand</a>
         </nav>
         <form className="search" role="search" onSubmit={(e) => { e.preventDefault(); if (q.trim()) location.hash = href.terminal(q.trim().toLowerCase().replace(/^\$/, "").split(" ")[0]!); }}>
           <Icon name="search" size={18} />
@@ -265,5 +273,34 @@ export function FeedItem({ e, now }: { e: FeedEvent; now: number }) {
       </a>
       <span className="muted num" style={{ fontSize: 12, whiteSpace: "nowrap" }}>{ago(e.created_at, now)}</span>
     </li>
+  );
+}
+
+export function Footer() {
+  const cols: [string, [string, string][]][] = [
+    ["Product", [["Markets", href.markets], ["Live wire", href.section("wire")], ["Leaderboard", href.leaderboard], ["How it works", href.section("how")]]],
+    ["Learn", [["Introduction", href.docs("introduction")], ["Fees", href.docs("fees")], ["The AI trader", href.docs("ai-trader")], ["Risk limits", href.docs("risk")], ["Buybacks & burns", href.docs("buybacks")]]],
+    ["Build", [["API reference", href.docs("api")], ["Data models", href.docs("data-models")], ["Architecture", href.docs("architecture")], ["GitHub", "https://github.com/Sticksimsai/polystocks"]]],
+    ["More", [["FAQ", href.docs("faq")], ["Risks", href.docs("risks")], ["Brand", href.brand]]],
+  ];
+  return (
+    <footer className="foot">
+      <div className="foot-top">
+        <div className="foot-brand">
+          <a className="brand" href={href.home}><Logo />Polystocks</a>
+          <p className="muted">Attention markets. One official token per person, backed by a treasury that trades their news.</p>
+        </div>
+        {cols.map(([h, links]) => (
+          <div key={h} className="foot-col">
+            <h4>{h}</h4>
+            {links.map(([l, u]) => <a key={l} href={u} {...(u.startsWith("http") ? { target: "_blank", rel: "noreferrer" } : {})}>{l}</a>)}
+          </div>
+        ))}
+      </div>
+      <div className="foot-legal">
+        <span>© {new Date().getFullYear()} Polystocks</span>
+        <span>Tokens are not shares and give no claim on any person or company. Nobody named here endorses or is affiliated with Polystocks. Trading is risky; only use money you can afford to lose.</span>
+      </div>
+    </footer>
   );
 }

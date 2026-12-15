@@ -1,31 +1,49 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { fetchBuybacks, fetchSubject, fetchTrades, type Buyback, type SubjectDetail, type Trade } from "../api";
-import Chart from "../Chart";
-import { candles as makeCandles, person, rng, swap, swaps as makeSwaps, type Swap } from "../demo";
+import Chart, { type ChartMode } from "../Chart";
+import { SUPPLY, candles as makeCandles, holders as makeHolders, person, rng, stats as makeStats, swap, swaps as makeSwaps, type Swap } from "../demo";
 import { useSignals } from "../hooks";
 import {
   Avatar, DemoNote, Icon, ago, compact, compactUsd, href, pct, price, signedUsd, sol, usd, useCountdown, useNow,
 } from "../ui";
 
-type Tab = "news" | "odds" | "posts" | "tape" | "trades" | "buybacks";
-type Range = "1H" | "4H" | "1D" | "1W";
-const RANGE_STEP: Record<Range, number> = { "1H": 60, "4H": 300, "1D": 900, "1W": 3600 };
+type Tab = "overview" | "ai" | "news" | "odds" | "posts" | "tape" | "buybacks" | "holders";
+type Range = "5m" | "15m" | "1H" | "4H" | "1D" | "1W";
+const RANGE_STEP: Record<Range, number> = { "5m": 300, "15m": 900, "1H": 3600, "4H": 14400, "1D": 86400, "1W": 604800 };
+const SOL_USD = 200;
+
+function useWatch(id: string): [boolean, () => void] {
+  const key = "ps-watch";
+  const read = () => { try { return JSON.parse(localStorage.getItem(key) ?? "[]") as string[]; } catch { return []; } };
+  const [on, setOn] = useState(() => read().includes(id));
+  const toggle = () => {
+    const list = read();
+    const next = list.includes(id) ? list.filter((x) => x !== id) : [...list, id];
+    try { localStorage.setItem(key, JSON.stringify(next)); } catch { /* private mode */ }
+    setOn(next.includes(id));
+  };
+  return [on, toggle];
+}
 
 export default function Terminal({ id }: { id: string }) {
   const [subject, setSubject] = useState<SubjectDetail | null | undefined>(undefined);
   const [trades, setTrades] = useState<Trade[]>([]);
   const [buybacks, setBuybacks] = useState<Buyback[]>([]);
   const [demo, setDemo] = useState(true);
-  const [tab, setTab] = useState<Tab>("news");
-  const [range, setRange] = useState<Range>("1D");
+  const [tab, setTab] = useState<Tab>("overview");
+  const [range, setRange] = useState<Range>("1H");
+  const [mode, setMode] = useState<ChartMode>("candles");
   const [overlay, setOverlay] = useState(true);
   const [tape, setTape] = useState<(Swap & { fresh?: boolean })[]>(() => makeSwaps(id));
   const [last, setLast] = useState<number>(() => person(id)?.price ?? 0.01);
+  const [dir, setDir] = useState<"up" | "down" | null>(null);
   const tick = useRef<((p: number) => void) | null>(null);
   const sig = useSignals(id);
   const now = useNow(1000);
-  const [countdown] = useCountdown();
+  const [countdown, cycle] = useCountdown();
+  const [watched, toggleWatch] = useWatch(id);
   const p = person(id);
+  const st = useMemo(() => makeStats(id), [id]);
 
   useEffect(() => {
     let live = true;
@@ -36,7 +54,7 @@ export default function Terminal({ id }: { id: string }) {
     return () => { live = false; };
   }, [id]);
 
-  const candles = useMemo(() => makeCandles(id, 220, RANGE_STEP[range]), [id, range]);
+  const candles = useMemo(() => makeCandles(id, 240, RANGE_STEP[range]), [id, range]);
 
   // Preview tape until the price indexer ships.
   useEffect(() => {
@@ -44,15 +62,19 @@ export default function Terminal({ id }: { id: string }) {
     const t = setInterval(() => {
       const isAi = r() < 0.22 && !p?.halted;
       const s = swap(id, r, Date.now(), isAi);
-      setTape((x) => [{ ...s, fresh: true }, ...x.map((y) => ({ ...y, fresh: false }))].slice(0, 40));
-      setLast(s.price);
+      setTape((x) => [{ ...s, fresh: true }, ...x.map((y) => ({ ...y, fresh: false }))].slice(0, 50));
+      setLast((prev) => { setDir(s.price >= prev ? "up" : "down"); return s.price; });
       tick.current?.(s.price);
-      if (isAi) setBuybacks((b): Buyback[] => [{ id: Date.now(), kind: "drip" as const, sol: +s.sol.toFixed(2), tokensOut: null, priceImpactBps: 12, signature: null, at: new Date().toISOString() }, ...b].slice(0, 40));
+      if (isAi) setBuybacks((b): Buyback[] => [{ id: Date.now(), kind: "drip" as const, sol: +s.sol.toFixed(2), tokensOut: null, priceImpactBps: 12, signature: null, at: new Date().toISOString() }, ...b].slice(0, 50));
     }, 2600);
     return () => clearInterval(t);
   }, [id, p?.halted]);
 
-  const markerTimes = useMemo(() => candles.filter((_, i) => i % 9 === 4).map((c) => c.time), [candles]);
+  const markerTimes = useMemo(() => candles.filter((_, i) => i % 16 === 4).map((c) => c.time), [candles]);
+  const tradeMarks = useMemo(() => {
+    const r = rng(id + range + "tm");
+    return candles.filter((_, i) => i > 20 && r() < 0.035).map((c, i) => ({ time: c.time, side: i % 3 === 2 ? "close" : r() > 0.35 ? "long" : "short" }));
+  }, [candles, id, range]);
   const onReady = useCallback((f: (p: number) => void) => { tick.current = f; }, []);
 
   if (subject === null && !sig.data && !sig.loading) {
@@ -60,7 +82,7 @@ export default function Terminal({ id }: { id: string }) {
       <div className="page" style={{ padding: "100px 0", textAlign: "center" }}>
         <h1 className="display" style={{ fontSize: 44 }}>No official token for “{id}”</h1>
         <p className="muted">Only the platform launches tokens, one per person.</p>
-        <a className="btn" href={href.home}>Back to markets</a>
+        <a className="btn" href={href.markets}>Back to markets</a>
       </div>
     );
   }
@@ -70,105 +92,292 @@ export default function Terminal({ id }: { id: string }) {
   const change = p?.change ?? 0;
   const tr = subject?.treasury;
   const halted = !!(tr?.haltedUntil && new Date(tr.haltedUntil) > new Date(now));
-  const dd = tr && tr.startOfDayEquityUsd > 0 ? Math.max(0, (tr.startOfDayEquityUsd - tr.equityUsd) / tr.startOfDayEquityUsd) : 0;
   const s = sig.data;
   const prices = Object.entries(s?.prices ?? {});
+  const first = name.split(" ")[0];
+  const calls = s?.news.filter((n) => n.call === "call").length ?? 0;
+  const puts = s?.news.filter((n) => n.call === "put").length ?? 0;
+  const watch = (s?.news.length ?? 0) - calls - puts;
 
   const tabs: [Tab, string, number | null][] = [
+    ["overview", "Overview", null],
+    ["ai", "AI trader", trades.length || null],
     ["news", "News", s?.news.length ?? null],
     ["odds", "Polymarket", s?.markets.length ?? null],
     ["posts", "Posts on X", s?.xEnabled ? s.posts.length : null],
-    ["tape", "Live trades", null],
-    ["trades", "Treasury trades", trades.length],
+    ["tape", "Trades", null],
     ["buybacks", "Buybacks", null],
+    ["holders", "Holders", null],
   ];
 
   return (
-    <div className="page">
-      <div className="p-head">
-        <a href={href.home} className="iconbtn" aria-label="Back to markets" style={{ border: "1px solid var(--line-2)" }}><Icon name="back" /></a>
-        <Avatar id={id} name={name} size={52} />
-        <div>
-          <h1>{name}</h1>
-          <div className="muted" style={{ fontSize: 14 }}>${ticker} · official token · {halted ? <span style={{ color: "var(--warn)" }}>trader paused</span> : <span className="up">trader active</span>}</div>
+    <div className="page tv">
+      <nav className="crumbs" aria-label="Breadcrumb">
+        <a href={href.markets}>Markets</a><Icon name="chev" size={12} />
+        <a href={href.markets}>{p?.category ?? "People"}</a><Icon name="chev" size={12} />
+        <span aria-current="page">{name}</span>
+      </nav>
+
+      <header className="sym">
+        <Avatar id={id} name={name} size={56} />
+        <div className="sym-id">
+          <div className="sym-name">
+            <h1>{name}</h1>
+            <span className="sym-tk">${ticker}</span>
+            <button type="button" className={`star${watched ? " on" : ""}`} aria-pressed={watched} aria-label={watched ? "Remove from watchlist" : "Add to watchlist"} onClick={toggleWatch}>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill={watched ? "currentColor" : "none"} stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" aria-hidden="true"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z" /></svg>
+            </button>
+          </div>
+          <div className="sym-chips">
+            <span className="chip"><Icon name="check" size={12} />Official token</span>
+            <span className="chip">Solana · Raydium LaunchLab</span>
+            <span className={`chip ${halted ? "chip-warn" : "chip-up"}`}><span className="dot dot-live" />{halted ? "Trader paused" : "AI trader active"}</span>
+          </div>
         </div>
         <span className="grow" />
-        <div style={{ textAlign: "right" }}>
-          <div className="num display" style={{ fontSize: 40, lineHeight: 1 }}>{price(last)}</div>
-          <div className={`num ${change >= 0 ? "up" : "down"}`} style={{ marginTop: 6 }}>{pct(change)} today</div>
+        <div className="sym-px">
+          <div className={`num big ${dir === "up" ? "tick-up" : dir === "down" ? "tick-down" : ""}`} key={last}>{price(last)}</div>
+          <div className="num"><span className={change >= 0 ? "up" : "down"}>{pct(change)}</span> <span className="muted">24h</span></div>
         </div>
+      </header>
+
+      <div className="statstrip" role="list">
+        {([
+          ["Market cap", compactUsd(st.mcap)],
+          ["24h volume", compactUsd(st.vol24)],
+          ["Liquidity", compactUsd(st.liquidity)],
+          ["Holders", st.holders.toLocaleString()],
+          ["Treasury", tr ? compactUsd(tr.equityUsd) : "—"],
+          ["Bought back 24h", p ? sol(p.bought) : "—"],
+          ["Burned", `${((st.burned / SUPPLY) * 100).toFixed(2)}%`],
+          ["Next buyback", `${countdown}s`],
+        ] as const).map(([k, v]) => (
+          <div key={k} className="st" role="listitem"><div className="k">{k}</div><div className="v num">{v}</div></div>
+        ))}
+        <DemoNote demo={demo}>Preview</DemoNote>
       </div>
 
-      <div className="term">
-        <div className="term-left">
-          <section className="card" aria-label="Chart">
-            <div className="chart-tools">
-              <div className="seg" role="tablist" aria-label="Timeframe">
-                {(["1H", "4H", "1D", "1W"] as Range[]).map((r) => <button key={r} role="tab" aria-selected={range === r} onClick={() => setRange(r)}>{r}</button>)}
+      <div className="tv-grid">
+        <div className="tv-main">
+          <section className="pcard" aria-label="Chart">
+            <div className="toolbar">
+              <div className="tf" role="tablist" aria-label="Timeframe">
+                {(Object.keys(RANGE_STEP) as Range[]).map((r) => <button key={r} role="tab" aria-selected={range === r} onClick={() => setRange(r)}>{r}</button>)}
               </div>
-              {prices.map(([c, v]) => <span key={c} className="pill hide-sm">{c} <strong className="num" style={{ color: "var(--text)" }}>{v < 1 ? v.toFixed(4) : v.toLocaleString("en-US", { maximumFractionDigits: 2 })}</strong></span>)}
+              <span className="sep" />
+              <div className="tf" role="tablist" aria-label="Chart type">
+                {([["candles", "Candles"], ["line", "Line"], ["area", "Area"]] as [ChartMode, string][]).map(([m, l]) => <button key={m} role="tab" aria-selected={mode === m} onClick={() => setMode(m)}>{l}</button>)}
+              </div>
+              <span className="sep hide-sm" />
+              <button type="button" className={`tbtn${overlay ? " on" : ""}`} aria-pressed={overlay} onClick={() => setOverlay((v) => !v)}><Icon name="pulse" size={14} />Treasury activity</button>
               <span className="grow" />
-              <span className="pill hide-sm">Preview chart</span>
-              <button type="button" className="switch" role="switch" aria-checked={overlay} onClick={() => setOverlay((v) => !v)}>Buybacks <span className="track" /></button>
+              {prices.slice(0, 3).map(([c, v]) => <span key={c} className="ref hide-sm">{c} <b className="num">{v < 1 ? v.toFixed(4) : v.toLocaleString("en-US", { maximumFractionDigits: 2 })}</b></span>)}
             </div>
-            <Chart candles={candles} buybacks={markerTimes} showMarkers={overlay} onReady={onReady} />
+            <Chart candles={candles} buybacks={markerTimes} trades={tradeMarks} showMarkers={overlay} mode={mode} onReady={onReady} />
+            <div className="chart-foot">
+              <span><i className="lg lg-long" />Long</span><span><i className="lg lg-short" />Short</span><span><i className="lg lg-bb" />Buyback</span>
+              <span className="grow" />
+              <span className="muted">Preview prices until the indexer is live · hover for OHLC</span>
+            </div>
           </section>
 
-          <section className="card">
-            <div className="tabs" role="tablist" aria-label="Live information">
+          <section className="pcard">
+            <div className="tabs2" role="tablist" aria-label="Token information">
               {tabs.map(([k, label, n]) => (
                 <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)}>{label}{n != null && <span className="count num">{n}</span>}</button>
               ))}
             </div>
-            {tab === "news" && <NewsList s={s} loading={sig.loading} now={now} />}
-            {tab === "odds" && <OddsList s={s} loading={sig.loading} />}
-            {tab === "posts" && <PostsList s={s} loading={sig.loading} now={now} />}
-            {tab === "tape" && <SwapTable tape={tape} ticker={ticker} now={now} />}
-            {tab === "trades" && <TradesTable trades={trades} now={now} demo={demo} />}
-            {tab === "buybacks" && <BuybackTable buybacks={buybacks} now={now} demo={demo} />}
+            <div className="tabpanel" role="tabpanel">
+              {tab === "overview" && <Overview id={id} name={name} ticker={ticker} subject={subject ?? null} halted={halted} demo={demo} xHandle={s?.person.xHandle ?? null} />}
+              {tab === "ai" && <AiLog trades={trades} now={now} demo={demo} first={first!} />}
+              {tab === "news" && <NewsList s={s} loading={sig.loading} now={now} />}
+              {tab === "odds" && <OddsList s={s} loading={sig.loading} />}
+              {tab === "posts" && <PostsList s={s} loading={sig.loading} now={now} />}
+              {tab === "tape" && <SwapTable tape={tape} ticker={ticker} now={now} />}
+              {tab === "buybacks" && <BuybackTable buybacks={buybacks} now={now} demo={demo} />}
+              {tab === "holders" && <Holders id={id} ticker={ticker} />}
+            </div>
           </section>
         </div>
 
-        <aside className="term-right">
-          <TradePanel ticker={ticker} name={name} last={last} />
+        <aside className="tv-side">
+          <TradePanel ticker={ticker} name={name} last={last} curve={st.curve} />
 
-          <section className="card" style={{ padding: 18 }}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
-              <h3 style={{ margin: 0, fontSize: 16 }}>{name.split(" ")[0]}'s treasury</h3>
-              {demo && <DemoNote demo>Preview</DemoNote>}
+          <section className="pcard pad">
+            <div className="ph"><h3>News sentiment</h3><span className="muted sm">{s ? `${s.news.length} headlines · 48h` : "Loading…"}</span></div>
+            <div className="senti" aria-label={`${calls} calls, ${puts} puts, ${watch} watch`}>
+              <span className="c" style={{ flex: calls || 0.001 }} /><span className="w" style={{ flex: watch || 0.001 }} /><span className="p" style={{ flex: puts || 0.001 }} />
             </div>
-            <div className="num display" style={{ fontSize: 34, marginTop: 8 }}>{tr ? usd(tr.equityUsd) : "—"}</div>
-            <div className="muted" style={{ fontSize: 13 }}>Next buyback in <strong className="num" style={{ color: "var(--text)" }}>{countdown}s</strong></div>
-            <div className="tiles" style={{ marginTop: 14 }}>
-              <div className="tile"><div className="k">Trading</div><div className="v">{tr ? compactUsd(tr.equityUsd - (tr.floatSol + tr.buybackBufferSol) * 200) : "—"}</div></div>
-              <div className="tile"><div className="k">Ready to buy</div><div className="v">{tr ? sol(tr.floatSol) : "—"}</div></div>
-              <div className="tile"><div className="k">Queued</div><div className="v">{tr ? sol(tr.buybackBufferSol) : "—"}</div></div>
+            <div className="senti-k">
+              <span><b className="up num">{calls}</b> Calls</span><span><b className="num">{watch}</b> Watch</span><span><b className="down num">{puts}</b> Puts</span>
             </div>
-            <div style={{ marginTop: 16 }}>
-              <div className="kv"><span>Today's loss limit used</span><span className="num">{(dd * 100).toFixed(1)}% of 15%</span></div>
-              <div className="meter" style={{ marginTop: 6 }}><span style={{ width: `${Math.min(100, (dd / 0.15) * 100)}%`, minWidth: 4 }} /></div>
-            </div>
-            <div style={{ marginTop: 16 }}>
-              <div className="muted" style={{ fontSize: 13, marginBottom: 6 }}>Open positions</div>
-              {subject?.positions.length ? subject.positions.map((x) => (
-                <div key={x.market} className="kv" style={{ padding: "9px 12px", borderRadius: 10, background: "var(--surface)", border: "1px solid var(--line)", marginBottom: 6 }}>
-                  <span><span className={`tag ${x.side === "short" ? "tag-short" : "tag-long"}`} style={{ minWidth: 0 }}>{x.side.toUpperCase()}</span> <span style={{ color: "var(--text)", marginLeft: 6 }}>{x.market}</span></span>
-                  <span className="num">{usd(x.notionalUsd)}</span>
-                </div>
-              )) : <div className="muted" style={{ fontSize: 14 }}>{halted ? "None. Paused until midnight UTC." : "None right now."}</div>}
-            </div>
+            {s?.markets[0] && (
+              <a className="topodds" href={s.markets[0].url} target="_blank" rel="noreferrer">
+                <span className="muted sm">Top Polymarket market</span>
+                <span className="clamp2" style={{ fontWeight: 500, fontSize: 14 }}>{s.markets[0].question}</span>
+                <span className="odds-pill num">{s.markets[0].outcomes[0]?.name} {Math.round((s.markets[0].outcomes[0]?.prob ?? 0) * 100)}%</span>
+              </a>
+            )}
           </section>
 
-          <section className="card" style={{ padding: 18 }}>
-            <h3 style={{ margin: "0 0 6px", fontSize: 16, display: "flex", gap: 8, alignItems: "center" }}><Icon name="shield" size={16} />Rules the trader can't break</h3>
+          <section className="pcard pad">
+            <div className="ph"><h3>{first}'s treasury</h3><DemoNote demo={demo}>Preview</DemoNote></div>
+            <div className="num" style={{ font: "600 30px var(--display)", letterSpacing: "-0.03em", marginTop: 6 }}>{tr ? usd(tr.equityUsd) : "—"}</div>
+            <div className="cd">
+              <div className="cd-bar"><span style={{ width: `${(1 - countdown / cycle) * 100}%` }} /></div>
+              <span className="muted sm">Next buyback in <b className="num" style={{ color: "var(--text)" }}>{countdown}s</b></span>
+            </div>
+            {tr && <Alloc tr={tr} />}
+            <div className="ph" style={{ marginTop: 16 }}><span className="muted sm">Open positions</span><span className="muted sm">Hyperliquid</span></div>
+            {subject?.positions.length ? subject.positions.map((x) => (
+              <div key={x.market} className="posrow">
+                <span className={`tag ${x.side === "short" ? "tag-short" : "tag-long"}`}>{x.side.toUpperCase()}</span>
+                <span style={{ fontWeight: 600 }}>{x.market}-PERP</span>
+                <span className="grow" />
+                <span className="num">{usd(x.notionalUsd)}</span>
+              </div>
+            )) : <div className="muted sm" style={{ padding: "6px 0" }}>{halted ? "None. Paused until 00:00 UTC." : "No open positions."}</div>}
+          </section>
+
+          <section className="pcard pad">
+            <div className="ph"><h3 style={{ display: "flex", gap: 8, alignItems: "center" }}><Icon name="shield" size={15} />Hard limits</h3><a className="sm muted" href={href.docs("risk")}>Docs</a></div>
             <ul className="checks">
-              {[["Only official token for this person", "Yes"], ["Biggest single trade", "10%"], ["Max leverage", "5x"], ["Stops for the day after losing", "15%"], ["Trades its own token", "Never"], ["Bought tokens burned", "Yes"]].map(([k, v]) => (
+              {[["Biggest single trade", "10% of treasury"], ["Max leverage", "5x"], ["Max total exposure", "3x treasury"], ["Daily loss stop", "15%"], ["Trades its own token", "Never"], ["Bought tokens", "Burned"]].map(([k, v]) => (
                 <li key={k}><span>{k}</span><span className="ok">{v}</span></li>
               ))}
             </ul>
           </section>
         </aside>
       </div>
+    </div>
+  );
+}
+
+/* ---------------- overview ---------------- */
+
+function Alloc({ tr }: { tr: SubjectDetail["treasury"] }) {
+  const solSide = (tr.floatSol + tr.buybackBufferSol + tr.pendingToVenueSol) * SOL_USD;
+  const trading = Math.max(0, tr.equityUsd - solSide);
+  const parts = [
+    ["Trading on Hyperliquid", trading, "a1"],
+    ["Ready for buybacks", tr.floatSol * SOL_USD, "a2"],
+    ["Queued buybacks", tr.buybackBufferSol * SOL_USD, "a3"],
+    ["Moving between chains", tr.pendingToVenueSol * SOL_USD, "a4"],
+  ] as const;
+  const total = parts.reduce((a, [, v]) => a + v, 0) || 1;
+  return (
+    <div style={{ marginTop: 14 }}>
+      <div className="alloc">{parts.map(([k, v, c]) => <span key={k} className={c} style={{ width: `${(v / total) * 100}%` }} title={k} />)}</div>
+      <ul className="alloc-k">
+        {parts.map(([k, v, c]) => <li key={k}><i className={c} /><span>{k}</span><span className="num">{compactUsd(v)}</span></li>)}
+      </ul>
+    </div>
+  );
+}
+
+function Overview({ id, name, ticker, subject, halted, demo, xHandle }: { id: string; name: string; ticker: string; subject: SubjectDetail | null; halted: boolean; demo: boolean; xHandle: string | null }) {
+  const p = person(id);
+  const st = makeStats(id);
+  const fees = subject?.feesLifetimeSol;
+  return (
+    <div className="ov">
+      <div className="ov-about">
+        <h4>About</h4>
+        <p>{p?.bio ?? `${name}'s official attention token.`}</p>
+        <p className="muted">${ticker} is the only official token for {name}. Every trade pays a fee; 80% of it funds a treasury that trades {name.split(" ")[0]}'s news on Hyperliquid and spends its profits buying ${ticker} back and burning it.</p>
+        <div className="ov-links">
+          {xHandle && <a className="chip" href={`https://x.com/${xHandle}`} target="_blank" rel="noreferrer"><Icon name="xlogo" size={12} />@{xHandle}</a>}
+          {p?.markets.map((m) => <span key={m} className="chip">Trades {m}-PERP</span>)}
+          <a className="chip" href={href.docs("how-it-works")}>How it works <Icon name="right" size={12} /></a>
+        </div>
+      </div>
+
+      <div className="ov-grid">
+        <div className="kvcard">
+          <h4>Token</h4>
+          {([
+            ["Supply", compact(SUPPLY)],
+            ["Burned so far", `${compact(st.burned)} (${((st.burned / SUPPLY) * 100).toFixed(2)}%)`],
+            ["24h trades", `${st.txns.toLocaleString()} (${Math.round((st.buys / st.txns) * 100)}% buys)`],
+            ["Curve progress", `${Math.round(st.curve * 100)}%${st.curve >= 1 ? " · graduated" : ""}`],
+            ["Mint", subject?.mint ? `${subject.mint.slice(0, 4)}…${subject.mint.slice(-4)}` : "At launch"],
+          ] as const).map(([k, v]) => <div key={k} className="kv"><span>{k}</span><span className="num">{v}</span></div>)}
+        </div>
+        <div className="kvcard">
+          <h4>Fees {demo && <DemoNote demo>Preview</DemoNote>}</h4>
+          {([
+            ["Fee per trade", "1.5% + 0.25% Raydium"],
+            ["To the treasury", "80%"],
+            ["To the platform", "20%"],
+            ["Lifetime fees", fees ? sol(fees.total) : "—"],
+            ["Lifetime to treasury", fees ? sol(fees.aiTreasury) : "—"],
+          ] as const).map(([k, v]) => <div key={k} className="kv"><span>{k}</span><span className="num">{v}</span></div>)}
+        </div>
+        <div className="kvcard">
+          <h4>Trader status</h4>
+          {([
+            ["Status", halted ? "Paused until 00:00 UTC" : "Active"],
+            ["Checks the news", "Every 90 seconds"],
+            ["Venue", "Hyperliquid perps"],
+            ["Signals", "News, Polymarket, X, prices"],
+            ["Buybacks", "Every 20–70s + after every win"],
+          ] as const).map(([k, v]) => <div key={k} className="kv"><span>{k}</span><span>{v}</span></div>)}
+        </div>
+      </div>
+
+      <div className="flowline" aria-label="How fees flow">
+        {["You trade $" + ticker, "1.5% fee", "80% → treasury", "AI trades the news", "Profit buys $" + ticker, "Burned"].map((t, i) => (
+          <span key={t} className="fl" style={{ animationDelay: `${i * 0.08}s` }}>{t}</span>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/* ---------------- AI trader log ---------------- */
+
+function AiLog({ trades, now, demo, first }: { trades: Trade[]; now: number; demo: boolean; first: string }) {
+  if (!trades.length) return <div className="empty">No trades yet. The trader only acts on fresh, important news.</div>;
+  const r = rng(first + "conf");
+  const closed = trades.filter((t) => t.realisedPnlUsd != null);
+  const wins = closed.filter((t) => (t.realisedPnlUsd ?? 0) > 0).length;
+  const pnl = closed.reduce((a, t) => a + (t.realisedPnlUsd ?? 0), 0);
+  return (
+    <div>
+      <div className="ai-sum">
+        <div><div className="k">Decisions</div><div className="v num">{trades.length}</div></div>
+        <div><div className="k">Win rate</div><div className="v num">{closed.length ? Math.round((wins / closed.length) * 100) : 0}%</div></div>
+        <div><div className="k">Realised P&L</div><div className={`v num ${pnl >= 0 ? "up" : "down"}`}>{signedUsd(pnl)}</div></div>
+        <div><div className="k">Sent to buybacks</div><div className="v num">{usd(Math.max(0, pnl) * 0.4)}</div></div>
+        {demo && <DemoNote demo>Preview until launch</DemoNote>}
+      </div>
+      <ol className="ailog">
+        {trades.map((t) => {
+          const conf = 0.56 + r() * 0.36;
+          return (
+            <li key={t.id}>
+              <div className="ai-dot" data-side={t.side} />
+              <div className="ai-body">
+                <div className="ai-top">
+                  <span className={`tag ${t.side === "long" ? "tag-long" : t.side === "short" ? "tag-short" : "tag-close"}`}>{t.side.toUpperCase()}</span>
+                  <b>{t.market}-PERP</b>
+                  <span className="muted num sm">{usd(t.notionalUsd)} · {t.leverage}x</span>
+                  <span className="grow" />
+                  {t.realisedPnlUsd != null && <span className={`num ${t.realisedPnlUsd >= 0 ? "up" : "down"}`} style={{ fontWeight: 600 }}>{signedUsd(t.realisedPnlUsd)}</span>}
+                  <span className="muted sm num">{ago(t.at, now)}</span>
+                </div>
+                <p className="ai-why">{t.reason}</p>
+                <div className="ai-meta">
+                  <span className="sm muted">Confidence</span>
+                  <span className="conf"><span style={{ width: `${conf * 100}%` }} /></span>
+                  <span className="sm num">{Math.round(conf * 100)}%</span>
+                  <span className="sm muted">· risk check passed</span>
+                </div>
+              </div>
+            </li>
+          );
+        })}
+      </ol>
     </div>
   );
 }
@@ -181,6 +390,11 @@ function Loading() {
   return <div style={{ padding: 18, display: "grid", gap: 14 }}>{[90, 75, 85, 60, 80].map((w, i) => <div key={i} className="skel" style={{ height: 14, width: `${w}%` }} />)}</div>;
 }
 
+export function CallTag({ c }: { c?: string }) {
+  const k = c ?? "watch";
+  return <span className={`cp ${k}`}>{k === "call" ? "CALL ▲" : k === "put" ? "PUT ▼" : "WATCH"}</span>;
+}
+
 function NewsList({ s, loading, now }: { s: S; loading: boolean; now: number }) {
   if (!s) return loading ? <Loading /> : <div className="empty">News is reconnecting.</div>;
   if (!s.news.length) return <div className="empty">No headlines in the last two days.</div>;
@@ -188,9 +402,12 @@ function NewsList({ s, loading, now }: { s: S; loading: boolean; now: number }) 
     <ul className="list">
       {s.news.map((n, i) => (
         <li key={i}>
-          <a href={n.url} target="_blank" rel="noreferrer" style={{ display: "flex", gap: 14, alignItems: "baseline" }}>
-            <span className="muted num" style={{ fontSize: 12, width: 64, flex: "none" }}>{ago(n.publishedAt, now)}</span>
-            <span style={{ flex: 1 }}><span className={`cp ${n.call ?? "watch"}`} style={{ marginRight: 8 }}>{n.call === "call" ? "CALL ▲" : n.call === "put" ? "PUT ▼" : "WATCH"}</span><span className="hl" style={{ fontWeight: 500 }}>{n.title}</span><span className="muted" style={{ fontSize: 13 }}> · {n.source}</span></span>
+          <a href={n.url} target="_blank" rel="noreferrer" className="nrow">
+            <CallTag c={n.call} />
+            <span className="nbody">
+              <span className="hl">{n.title}</span>
+              <span className="muted sm">{n.source} · {ago(n.publishedAt, now)}{n.breaking && <b className="brk">BREAKING</b>}</span>
+            </span>
             <Icon name="ext" size={14} />
           </a>
         </li>
@@ -203,26 +420,36 @@ function OddsList({ s, loading }: { s: S; loading: boolean }) {
   if (!s) return loading ? <Loading /> : <div className="empty">Odds are reconnecting.</div>;
   if (!s.markets.length) return <div className="empty">No open Polymarket markets about {s.person.name} right now.</div>;
   return (
-    <ul className="list">
-      {s.markets.map((m, i) => (
-        <li key={i}>
-          <a href={m.url} target="_blank" rel="noreferrer" style={{ display: "block" }}>
-            <div style={{ display: "flex", justifyContent: "space-between", gap: 12 }}>
-              <span className="hl" style={{ fontWeight: 500 }}>{m.question}</span>
-              <span className="muted num" style={{ fontSize: 12, whiteSpace: "nowrap" }}>{compactUsd(m.volumeUsd)} vol</span>
-            </div>
-            <div className="odds">
-              {m.outcomes.slice(0, 4).map((o) => (
-                <div key={o.name} className="o">
-                  <span className="clamp1 muted">{o.name}</span><strong className="num" style={{ textAlign: "right" }}>{(o.prob * 100).toFixed(o.prob < 0.1 ? 1 : 0)}%</strong>
-                  <div className="bar"><span style={{ width: `${o.prob * 100}%` }} /></div>
-                </div>
-              ))}
-            </div>
-          </a>
-        </li>
-      ))}
-    </ul>
+    <div className="pm-grid">
+      {s.markets.map((m, i) => <PMCard key={i} m={m} />)}
+    </div>
+  );
+}
+
+export function PMCard({ m, who }: { m: NonNullable<S>["markets"][number]; who?: string }) {
+  const top = m.outcomes.slice(0, 3);
+  const binary = m.outcomes.length === 2 && /^(yes|no)$/i.test(m.outcomes[0]!.name);
+  const yes = m.outcomes[0]?.prob ?? 0;
+  return (
+    <a className="pm" href={m.url} target="_blank" rel="noreferrer">
+      <div className="pm-h">
+        <span className="pm-q clamp2">{m.question}</span>
+        {binary && <span className="pm-ring" style={{ ["--p" as string]: yes }}><b className="num">{Math.round(yes * 100)}%</b><small>chance</small></span>}
+      </div>
+      {binary ? (
+        <div className="pm-yn">
+          <span className="y">Yes {Math.round(yes * 100)}¢</span>
+          <span className="n">No {Math.round((1 - yes) * 100)}¢</span>
+        </div>
+      ) : (
+        <div className="pm-outs">
+          {top.map((o) => (
+            <div key={o.name} className="pm-o"><span className="clamp1">{o.name}</span><b className="num">{o.prob < 0.01 ? "<1" : Math.round(o.prob * 100)}%</b></div>
+          ))}
+        </div>
+      )}
+      <div className="pm-f muted sm">{who && <span>{who} · </span>}<span className="num">{compactUsd(m.volumeUsd)} vol</span>{m.endDate && <span> · ends {new Date(m.endDate).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}</span>}</div>
+    </a>
   );
 }
 
@@ -242,9 +469,9 @@ function PostsList({ s, loading, now }: { s: S; loading: boolean; now: number })
       {s.posts.map((t) => (
         <li key={t.id}>
           <a href={t.url} target="_blank" rel="noreferrer" style={{ display: "block" }}>
-            <div className="muted" style={{ fontSize: 13 }}><strong style={{ color: "var(--text)" }}>{t.author}</strong> @{t.handle} · {ago(t.createdAt, now)}</div>
+            <div className="muted sm"><strong style={{ color: "var(--text)" }}>{t.author}</strong> @{t.handle} · {ago(t.createdAt, now)}</div>
             <div style={{ marginTop: 6, whiteSpace: "pre-wrap" }}>{t.text}</div>
-            <div className="muted num" style={{ fontSize: 12, marginTop: 6 }}>{t.likes.toLocaleString()} likes · {t.reposts.toLocaleString()} reposts</div>
+            <div className="muted num sm" style={{ marginTop: 6 }}>{t.likes.toLocaleString()} likes · {t.reposts.toLocaleString()} reposts</div>
           </a>
         </li>
       ))}
@@ -257,10 +484,10 @@ function PostsList({ s, loading, now }: { s: S; loading: boolean; now: number })
 function SwapTable({ tape, ticker, now }: { tape: (Swap & { fresh?: boolean })[]; ticker: string; now: number }) {
   return (
     <div className="tbl-wrap tape">
-      <table className="tbl" style={{ minWidth: 760 }}>
+      <table className="tbl dense" style={{ minWidth: 720 }}>
         <thead><tr>
           <th scope="col">Time</th><th scope="col">Type</th><th scope="col" className="r">Price</th><th scope="col" className="r">USD</th>
-          <th scope="col" className="r">{ticker}</th><th scope="col" className="r">SOL</th><th scope="col">Maker</th>
+          <th scope="col" className="r">{ticker}</th><th scope="col" className="r">SOL</th><th scope="col">Trader</th>
         </tr></thead>
         <tbody>
           {tape.map((x) => (
@@ -280,23 +507,28 @@ function SwapTable({ tape, ticker, now }: { tape: (Swap & { fresh?: boolean })[]
   );
 }
 
-function TradesTable({ trades, now, demo }: { trades: Trade[]; now: number; demo: boolean }) {
-  if (!trades.length) return <div className="empty">No trades yet. The trader only acts on fresh, important news.</div>;
+function BuybackTable({ buybacks, now, demo }: { buybacks: Buyback[]; now: number; demo: boolean }) {
+  const total = buybacks.reduce((a, b) => a + b.sol, 0);
   return (
     <>
-      {demo && <div style={{ padding: "12px 18px 0" }}><DemoNote demo>Preview until launch</DemoNote></div>}
-      <div className="tbl-wrap">
-        <table className="tbl" style={{ minWidth: 760 }}>
-          <thead><tr><th scope="col">Time</th><th scope="col">Side</th><th scope="col">Market</th><th scope="col" className="r">Size</th><th scope="col" className="r">Result</th><th scope="col" style={{ width: "42%" }}>Why</th></tr></thead>
+      <div className="ai-sum">
+        <div><div className="k">Buybacks shown</div><div className="v num">{buybacks.length}</div></div>
+        <div><div className="k">SOL spent</div><div className="v num">{total.toFixed(2)}</div></div>
+        <div><div className="k">From winning trades</div><div className="v num">{buybacks.filter((b) => b.kind === "trade").length}</div></div>
+        <div><div className="k">Burned</div><div className="v num up">100%</div></div>
+        {demo && <DemoNote demo>Preview until launch</DemoNote>}
+      </div>
+      <div className="tbl-wrap tape">
+        <table className="tbl dense" style={{ minWidth: 560 }}>
+          <thead><tr><th scope="col">Time</th><th scope="col">Paid for by</th><th scope="col" className="r">SOL</th><th scope="col" className="r">Price impact</th><th scope="col">Result</th></tr></thead>
           <tbody>
-            {trades.map((t) => (
-              <tr key={t.id}>
-                <td className="muted">{ago(t.at, now)}</td>
-                <td><span className={`tag ${t.side === "long" ? "tag-long" : t.side === "short" ? "tag-short" : "tag-close"}`}>{t.side.toUpperCase()}</span></td>
-                <td>{t.market}</td>
-                <td className="r">{usd(t.notionalUsd)} · {t.leverage}x</td>
-                <td className={`r ${t.realisedPnlUsd == null ? "muted" : t.realisedPnlUsd >= 0 ? "up" : "down"}`}>{t.realisedPnlUsd == null ? "open" : signedUsd(t.realisedPnlUsd)}</td>
-                <td style={{ whiteSpace: "normal", color: "#cfcfca" }}>{t.reason}</td>
+            {buybacks.map((b) => (
+              <tr key={b.id}>
+                <td className="muted">{ago(b.at, now)}</td>
+                <td>{b.kind === "trade" ? "Winning trade (40% of profit)" : "Routine drip"}</td>
+                <td className="r">{sol(b.sol)}</td>
+                <td className="r muted">{b.priceImpactBps != null ? `${(b.priceImpactBps / 100).toFixed(2)}%` : "—"}</td>
+                <td><span className="ok">Burned</span></td>
               </tr>
             ))}
           </tbody>
@@ -306,21 +538,22 @@ function TradesTable({ trades, now, demo }: { trades: Trade[]; now: number; demo
   );
 }
 
-function BuybackTable({ buybacks, now, demo }: { buybacks: Buyback[]; now: number; demo: boolean }) {
+function Holders({ id, ticker }: { id: string; ticker: string }) {
+  const list = makeHolders(id);
+  const max = Math.max(...list.map((h) => h.pct));
   return (
     <>
-      {demo && <div style={{ padding: "12px 18px 0" }}><DemoNote demo>Preview until launch</DemoNote></div>}
-      <div className="tbl-wrap tape">
-        <table className="tbl" style={{ minWidth: 560 }}>
-          <thead><tr><th scope="col">Time</th><th scope="col">Paid for by</th><th scope="col" className="r">SOL</th><th scope="col" className="r">Price impact</th><th scope="col">Result</th></tr></thead>
+      <div style={{ padding: "12px 18px 0" }}><DemoNote demo>Preview until launch</DemoNote></div>
+      <div className="tbl-wrap">
+        <table className="tbl dense" style={{ minWidth: 520 }}>
+          <thead><tr><th scope="col">#</th><th scope="col">Holder</th><th scope="col" className="r">{ticker}</th><th scope="col" style={{ width: "36%" }}>Share</th></tr></thead>
           <tbody>
-            {buybacks.map((b) => (
-              <tr key={b.id}>
-                <td className="muted">{ago(b.at, now)}</td>
-                <td>{b.kind === "trade" ? "A winning trade" : "Routine buyback"}</td>
-                <td className="r">{sol(b.sol)}</td>
-                <td className="r muted">{b.priceImpactBps != null ? `${(b.priceImpactBps / 100).toFixed(2)}%` : "—"}</td>
-                <td className="up">Burned</td>
+            {list.map((h, i) => (
+              <tr key={h.addr}>
+                <td className="muted num">{i + 1}</td>
+                <td>{h.label ? <span><b>{h.label}</b></span> : <span className="num">{h.addr}</span>}</td>
+                <td className="r num">{compact(h.pct * SUPPLY)}</td>
+                <td><div className="hbar"><span style={{ width: `${(h.pct / max) * 100}%` }} className={h.addr === "Burned" ? "burn" : undefined} /><b className="num">{(h.pct * 100).toFixed(2)}%</b></div></td>
               </tr>
             ))}
           </tbody>
@@ -332,38 +565,56 @@ function BuybackTable({ buybacks, now, demo }: { buybacks: Buyback[]; now: numbe
 
 /* ---------------- trade panel ---------------- */
 
-function TradePanel({ ticker, name, last }: { ticker: string; name: string; last: number }) {
+function TradePanel({ ticker, name, last, curve }: { ticker: string; name: string; last: number; curve: number }) {
   const [side, setSide] = useState<"buy" | "sell">("buy");
   const [amt, setAmt] = useState("1");
-  const solUsd = 200, fee = 0.0175;
+  const [slip, setSlip] = useState(1);
+  const fee = 0.0175;
   const n = Math.max(0, parseFloat(amt) || 0);
   const buy = side === "buy";
-  const receive = buy ? `${compact((n * solUsd * (1 - fee)) / last)} ${ticker}` : sol((n * last * (1 - fee)) / solUsd);
-  const feeSol = buy ? n * fee : (n * last * fee) / solUsd;
+  const usdIn = buy ? n * SOL_USD : n * last;
+  const impact = Math.min(9.9, (usdIn / 60_000) * 100);
+  const receive = buy ? `${compact((usdIn * (1 - fee)) / last)} ${ticker}` : sol((usdIn * (1 - fee)) / SOL_USD);
+  const toTreasury = usdIn * 0.015 * 0.8;
   return (
-    <section className="panel" aria-label={`Trade ${ticker}`} style={{ boxShadow: "none", border: "1px solid var(--line)" }}>
-      <div className="seg" role="tablist" aria-label="Side" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", width: "100%" }}>
-        <button role="tab" aria-selected={buy} onClick={() => { setSide("buy"); setAmt("1"); }} style={{ height: 38 }}>Buy</button>
-        <button role="tab" aria-selected={!buy} onClick={() => { setSide("sell"); setAmt("25000"); }} style={{ height: 38 }}>Sell</button>
+    <section className="pcard order" aria-label={`Trade ${ticker}`}>
+      <div className={`bs ${side}`} role="tablist" aria-label="Side">
+        <button role="tab" aria-selected={buy} onClick={() => { setSide("buy"); setAmt("1"); }}>Buy</button>
+        <button role="tab" aria-selected={!buy} onClick={() => { setSide("sell"); setAmt("25000"); }}>Sell</button>
+        <span className="bs-ind" />
       </div>
-      <label htmlFor="amt" className="muted" style={{ display: "block", fontSize: 13, margin: "14px 0 8px" }}>{buy ? "You pay" : "You sell"}</label>
+      <div className="ph" style={{ marginTop: 16 }}>
+        <label htmlFor="amt" className="muted sm">{buy ? "You pay" : "You sell"}</label>
+        <span className="muted sm">Balance —</span>
+      </div>
       <div className="field">
         <input id="amt" inputMode="decimal" value={amt} onChange={(e) => setAmt(e.target.value.replace(/[^0-9.]/g, ""))} />
-        <span className="muted">{buy ? "SOL" : ticker}</span>
+        <span className="unit">{buy ? "SOL" : ticker}</span>
       </div>
-      <div className={`qgrid ${buy ? "buy" : "sell"}`} style={{ marginTop: 10 }}>
+      <div className="muted sm num" style={{ marginTop: 6 }}>≈ {usd(usdIn, 2)}</div>
+      <div className="quick">
         {(buy ? ["0.1", "0.5", "1", "5"] : ["10000", "25000", "50000", "100000"]).map((q) => (
-          <button key={q} type="button" onClick={() => setAmt(q)}>{buy ? q : compact(Number(q))}</button>
+          <button key={q} type="button" aria-pressed={amt === q} onClick={() => setAmt(q)}>{buy ? `${q} SOL` : compact(Number(q))}</button>
         ))}
       </div>
-      <div style={{ marginTop: 14 }}>
-        <div className="kv"><span>You receive (est.)</span><span className="num">{receive}</span></div>
-        <div className="kv"><span>Fee</span><span className="num">1.75%</span></div>
-        <div className="kv"><span>Goes to {name.split(" ")[0]}'s treasury</span><span className="num up">{(feeSol * 0.8).toFixed(4)} SOL</span></div>
+      <div className="sumbox">
+        <div className="kv"><span>You receive (est.)</span><span className="num" style={{ color: "var(--text)", fontWeight: 600 }}>{receive}</span></div>
+        <div className="kv"><span>Price</span><span className="num">{price(last)}</span></div>
+        <div className="kv"><span>Price impact</span><span className={`num ${impact > 3 ? "down" : ""}`}>{impact.toFixed(2)}%</span></div>
+        <div className="kv"><span>Fee (1.5% + 0.25% Raydium)</span><span className="num">{usd(usdIn * fee, 2)}</span></div>
+        <div className="kv"><span>Funds {name.split(" ")[0]}'s treasury</span><span className="num up">+{usd(toTreasury, 2)}</span></div>
+        <div className="kv"><span>Max slippage</span>
+          <span className="slip">{[0.5, 1, 2].map((v) => <button key={v} type="button" aria-pressed={slip === v} onClick={() => setSlip(v)}>{v}%</button>)}</span>
+        </div>
       </div>
-      <button type="button" className={`btn ${buy ? "btn-up" : "btn-down"}`} style={{ width: "100%", marginTop: 14 }}>
-        Connect wallet to {buy ? "buy" : "sell"}
+      <button type="button" className={`btn ${buy ? "btn-up" : "btn-down"}`} style={{ width: "100%", marginTop: 14, height: 50 }}>
+        Connect wallet to {buy ? "buy" : "sell"} ${ticker}
       </button>
+      <div className="curve">
+        <div className="ph"><span className="muted sm">Bonding curve</span><span className="num sm">{Math.min(100, Math.round(curve * 100))}%</span></div>
+        <div className="cd-bar"><span style={{ width: `${Math.min(100, curve * 100)}%` }} /></div>
+        <div className="muted sm" style={{ marginTop: 6 }}>{curve >= 1 ? "Graduated to a Raydium pool." : "At 100% it moves to a full Raydium pool. Fees keep flowing to the treasury."}</div>
+      </div>
     </section>
   );
 }

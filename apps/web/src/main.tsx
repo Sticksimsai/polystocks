@@ -5,9 +5,11 @@ import Leaderboard from "./pages/Leaderboard";
 import Brand from "./pages/Brand";
 import { applyFont, currentFontId } from "./fonts";
 import Terminal from "./pages/Terminal";
+import MarketsPage from "./pages/MarketsPage";
+import Docs from "./pages/Docs";
 
 import Intro from "./Intro";
-import { TopBar, useRoute } from "./ui";
+import { Footer, TopBar, useRoute } from "./ui";
 import "./styles.css";
 
 function App() {
@@ -16,7 +18,7 @@ function App() {
   useEffect(() => {
     document.title = route.page === "terminal"
       ? `$${route.id.toUpperCase()} · Polystocks`
-      : route.page === "leaderboard" ? "Leaderboard · Polystocks" : route.page === "brand" ? "Brand · Polystocks" : "Polystocks: trade the people moving the markets";
+      : route.page === "leaderboard" ? "Leaderboard · Polystocks" : route.page === "brand" ? "Brand · Polystocks" : route.page === "markets" ? "Markets · Polystocks" : route.page === "docs" ? "Docs · Polystocks" : "Polystocks: trade the people moving the markets";
   }, [route]);
 
   // Cursor spotlight + gentle tilt on cards (one listener for the whole app).
@@ -43,7 +45,7 @@ function App() {
 
   // Deep links like #/home/how scroll to their section on first load.
   useEffect(() => {
-    if (route.page === "home" && route.anchor) {
+    if ((route.page === "home" || route.page === "docs") && route.anchor) {
       setTimeout(() => document.getElementById(route.anchor!)?.scrollIntoView({ behavior: "smooth" }), 300);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -58,7 +60,11 @@ function App() {
         {route.page === "home" && <Home />}
         {route.page === "terminal" && <Terminal key={route.id} id={route.id} />}
         {route.page === "leaderboard" && <Leaderboard />}
+        {route.page === "markets" && <MarketsPage />}
+        {route.page === "docs" && <Docs slug={route.slug} />}
+        {route.page === "brand" && <Brand />}
       </main>
+      {route.page !== "docs" && <div className="page"><Footer /></div>}
     </>
   );
 }

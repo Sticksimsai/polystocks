@@ -16,15 +16,21 @@ export interface Person {
   bought: number;
   markets: string[];
   halted?: boolean;
+  category: Category;
+  bio: string;
 }
 
+export type Category = "Tech" | "Politics" | "Music" | "Creators";
+export const CATEGORIES: Category[] = ["Tech", "Politics", "Music", "Creators"];
+export const SUPPLY = 1_000_000_000;
+
 export const PEOPLE: Person[] = [
-  { id: "elon", name: "Elon Musk", ticker: "ELON", hue: 210, price: 0.0412, change: 18.4, equity: 182440, pnl30: 21380, bought: 142.6, markets: ["TSLA", "DOGE"] },
-  { id: "trump", name: "Donald Trump", ticker: "TRUMP", hue: 24, price: 0.0287, change: -6.2, equity: 121900, pnl30: 9120, bought: 88.1, markets: ["DJT", "BTC"] },
-  { id: "jensen", name: "Jensen Huang", ticker: "JENSEN", hue: 150, price: 0.0153, change: 9.8, equity: 64310, pnl30: 4870, bought: 41.3, markets: ["NVDA"] },
-  { id: "altman", name: "Sam Altman", ticker: "ALTMAN", hue: 275, price: 0.0098, change: 3.1, equity: 38200, pnl30: -1240, bought: 19.8, markets: ["MSFT", "WLD"] },
-  { id: "swift", name: "Taylor Swift", ticker: "SWIFT", hue: 330, price: 0.0071, change: -2.4, equity: 27650, pnl30: 2310, bought: 12.4, markets: ["SPOT"] },
-  { id: "mrbeast", name: "MrBeast", ticker: "MRBEAST", hue: 70, price: 0.0044, change: -12.9, equity: 16900, pnl30: -3050, bought: 6.2, markets: ["FEAST"], halted: true },
+  { id: "elon", name: "Elon Musk", ticker: "ELON", hue: 210, price: 0.0412, change: 18.4, equity: 182440, pnl30: 21380, bought: 142.6, markets: ["TSLA", "DOGE"], category: "Tech", bio: "CEO of Tesla and SpaceX, owner of X. Headlines move TSLA, DOGE and the wider risk mood." },
+  { id: "trump", name: "Donald Trump", ticker: "TRUMP", hue: 24, price: 0.0287, change: -6.2, equity: 121900, pnl30: 9120, bought: 88.1, markets: ["DJT", "BTC"], category: "Politics", bio: "45th and 47th US President. Policy, tariffs and legal news drive DJT, BTC and broad markets." },
+  { id: "jensen", name: "Jensen Huang", ticker: "JENSEN", hue: 150, price: 0.0153, change: 9.8, equity: 64310, pnl30: 4870, bought: 41.3, markets: ["NVDA"], category: "Tech", bio: "Co-founder and CEO of Nvidia. Earnings, export rules and AI demand move NVDA." },
+  { id: "altman", name: "Sam Altman", ticker: "ALTMAN", hue: 275, price: 0.0098, change: 3.1, equity: 38200, pnl30: -1240, bought: 19.8, markets: ["MSFT", "WLD"], category: "Tech", bio: "CEO of OpenAI and co-founder of World. Model launches and deals move MSFT and WLD." },
+  { id: "swift", name: "Taylor Swift", ticker: "SWIFT", hue: 330, price: 0.0071, change: -2.4, equity: 27650, pnl30: 2310, bought: 12.4, markets: ["SPOT"], category: "Music", bio: "Singer-songwriter. Tours, releases and streaming deals move SPOT and the culture cycle." },
+  { id: "mrbeast", name: "MrBeast", ticker: "MRBEAST", hue: 70, price: 0.0044, change: -12.9, equity: 16900, pnl30: -3050, bought: 6.2, markets: ["FEAST"], halted: true, category: "Creators", bio: "The biggest creator on YouTube. Brand launches, Feastables and Beast Games news." },
 ];
 
 export function person(id: string): Person | undefined {
@@ -203,4 +209,32 @@ export function swap(id: string, r: () => number, at = Date.now(), ai = false): 
 export function swaps(id: string, n = 30): Swap[] {
   const r = rng(id + "swaps");
   return Array.from({ length: n }, (_, i) => swap(id, r, Date.now() - i * 17_000, i % 6 === 1));
+}
+
+/** Preview market stats until the indexer ships. Deterministic per person. */
+export interface Stats { mcap: number; vol24: number; liquidity: number; holders: number; burned: number; curve: number; txns: number; buys: number }
+export function stats(id: string): Stats {
+  const p = person(id);
+  const r = rng(id + "stats");
+  const price = p?.price ?? 0.01;
+  const mcap = price * SUPPLY;
+  const burned = (p?.bought ?? 5) * 200 / price * 0.9;
+  const txns = 800 + Math.floor(r() * 6000);
+  return {
+    mcap, vol24: mcap * (0.18 + r() * 0.5), liquidity: mcap * (0.08 + r() * 0.06), holders: 1200 + Math.floor(r() * 18000),
+    burned, curve: Math.min(1, 0.55 + r() * 0.6), txns, buys: Math.floor(txns * (0.48 + r() * 0.12)),
+  };
+}
+
+export interface Holder { addr: string; pct: number; label?: string }
+export function holders(id: string): Holder[] {
+  const r = rng(id + "holders");
+  const s = stats(id);
+  const out: Holder[] = [
+    { addr: "Pool", pct: 0.21 + r() * 0.05, label: "LaunchLab pool" },
+    { addr: "Burned", pct: s.burned / SUPPLY, label: "Bought back & burned" },
+  ];
+  let left = 0.14;
+  for (let i = 0; i < 10; i++) { const v = left * (0.18 + r() * 0.2); left -= v; out.push({ addr: fakeAddr(r) + "…" + fakeAddr(r).slice(0, 4), pct: v }); }
+  return out;
 }
