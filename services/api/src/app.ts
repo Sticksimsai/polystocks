@@ -2,6 +2,7 @@ import cors from "@fastify/cors";
 import rateLimit from "@fastify/rate-limit";
 import Fastify, { type FastifyInstance } from "fastify";
 import { repo, type Db, type Env } from "@polystocks/core";
+import { PROFILES, mids, news, polymarket, posts, xEnabled, type Profile } from "./signals.js";
 
 const LAMPORTS = 1e9;
 const lamportsToSol = (v: string | bigint | null) => (v === null ? null : Number(v) / LAMPORTS);
@@ -13,7 +14,90 @@ export async function buildApp(env: Env, db: Db): Promise<FastifyInstance> {
 
   app.get("/health", async () => {
     await db.query("SELECT 1");
-    return { ok: true, mode: env.TRADING_MODE, killSwitch: env.KILL_SWITCH };
+    return { ok: true, mode: env.TRADING_MODE, killSwitch: env.KILL_SWITCH, xEnabled: xEnabled() };
+  });
+
+  // ---------------- live signals: news, Polymarket, X posts, prices ----------------
+
+  /** A launched subject's own watchlist wins; otherwise fall back to the built-in profile. */
+  async function profileFor(id: string): Promise<Profile | null> {
+    const s = await repo.getSubject(db, id).catch(() => null);
+    const base = PROFILES.find((p) => p.id === id);
+    if (s && s.status !== "draft") {
+      const w = s.watchlist as { keywords?: string[]; perps?: string[]; xHandle?: string; polymarketQuery?: string };
+      return {
+        id: s.id, name: s.displayName, ticker: s.ticker,
+        keywords: w.keywords?.length ? w.keywords : [s.displayName],
+        xHandle: w.xHandle ?? base?.xHandle, polymarketQuery: w.polymarketQuery ?? base?.polymarketQuery ?? s.displayName,
+        perps: w.perps ?? base?.perps ?? [],
+      };
+    }
+    return base ?? null;
+  }
+
+  const settled = async <T>(p: Promise<T>, fallback: T, label: string): Promise<{ data: T; error: string | null }> => {
+    try { return { data: await p, error: null }; } catch (err) {
+      app.log.warn({ err, label }, "signal source failed");
+      return { data: fallback, error: (err as Error).message };
+    }
+  };
+
+  app.get("/v1/profiles", async () => {
+    const launched = new Set((await repo.listSubjects(db, ["live", "graduated"])).map((s) => s.id));
+    return PROFILES.map((p) => ({ id: p.id, name: p.name, ticker: p.ticker, xHandle: p.xHandle ?? null, launched: launched.has(p.id) }));
+  });
+
+  /** Everything live for one person, in one call. */
+  app.get<{ Params: { id: string } }>("/v1/signals/:id", async (req, reply) => {
+    const p = await profileFor(req.params.id);
+    if (!p) return reply.code(404).send({ error: "unknown person" });
+    const [n, m, x, px] = await Promise.all([
+      settled(news(p.keywords, 15), [], "news"),
+      settled(polymarket(p.polymarketQuery ?? p.name, 6), [], "polymarket"),
+      settled(p.xHandle ? posts(p.xHandle, 10) : Promise.resolve([]), [], "x"),
+      settled(mids(), {} as Record<string, number>, "prices"),
+    ]);
+    reply.header("cache-control", "public, max-age=30");
+    return {
+      person: { id: p.id, name: p.name, ticker: p.ticker, xHandle: p.xHandle ?? null },
+      news: n.data,
+      markets: m.data,
+      posts: x.data,
+      xEnabled: xEnabled(),
+      prices: Object.fromEntries((p.perps ?? []).filter((c) => c in px.data).map((c) => [c, px.data[c]!])),
+      errors: { news: n.error, polymarket: m.error, x: x.error, prices: px.error },
+      at: new Date().toISOString(),
+    };
+  });
+
+  /** The newswire across everyone: latest headlines, odds and posts, newest first. */
+  app.get("/v1/wire", async (_req, reply) => {
+    const per = await Promise.all(PROFILES.map(async (p) => {
+      const [n, m, x] = await Promise.all([
+        settled(news(p.keywords, 4), [], "news"),
+        settled(polymarket(p.polymarketQuery ?? p.name, 2), [], "polymarket"),
+        settled(p.xHandle ? posts(p.xHandle, 3) : Promise.resolve([]), [], "x"),
+      ]);
+      const who = { id: p.id, name: p.name, ticker: p.ticker };
+      return {
+        news: n.data.map((h) => ({ ...h, person: who })),
+        markets: m.data.map((k) => ({ ...k, person: who })),
+        posts: x.data.map((t) => ({ ...t, person: who })),
+      };
+    }));
+    reply.header("cache-control", "public, max-age=30");
+    return {
+      news: per.flatMap((x) => x.news).sort((a, b) => b.publishedAt.localeCompare(a.publishedAt)).slice(0, 30),
+      markets: per.flatMap((x) => x.markets).sort((a, b) => b.volume24hUsd - a.volume24hUsd).slice(0, 12),
+      posts: per.flatMap((x) => x.posts).sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 20),
+      xEnabled: xEnabled(),
+      at: new Date().toISOString(),
+    };
+  });
+
+  app.get("/v1/prices", async (_req, reply) => {
+    reply.header("cache-control", "public, max-age=10");
+    return mids();
   });
 
   /** All launched subjects with headline treasury numbers. */
