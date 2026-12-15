@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { fetchSubjects, type PMarket, type Post, type SubjectRow, type Who, type Wire } from "../api";
 import { candles, demoTrades, person, rng } from "../demo";
 import { BOOT } from "../Intro";
-import TradeStory from "../TradeStory";
+import LiveLoop from "../LiveLoop";
 import { useWire, type Live } from "../hooks";
 import {
   Avatar, DemoNote, Icon, Logo, Sparkline, ago, compactUsd, href, pct, price, signedUsd, sol, usd, useNow, useReveal,
@@ -61,10 +61,7 @@ function Hero({ rows, wire }: { rows: SubjectRow[]; wire: Wire | null; demo: boo
         </div>
       </div>
 
-      <div style={{ position: "relative" }}>
-        <TradeStory rows={rows} wire={wire} />
-        <div className="story-hint">Hover to pause · tap a step to jump</div>
-      </div>
+      <LiveLoop rows={rows} wire={wire} />
     </section>
   );
 }
@@ -282,8 +279,8 @@ function LiveWire({ rows, wire }: { rows: SubjectRow[]; wire: Live<Wire> }) {
             {w ? f(w.news).slice(0, 20).map((n, i) => (
               <li key={i}>
                 <a href={n.url} target="_blank" rel="noreferrer" style={{ display: "block" }}>
-                  <div className="who"><Avatar id={n.person.id} name={n.person.name} size={18} />${n.person.ticker} · {n.source} · {ago(n.publishedAt, now)}</div>
-                  <div className="hl" style={{ marginTop: 4, fontWeight: 500 }}>{n.title}</div>
+                  <div className="who"><Avatar id={n.person.id} name={n.person.name} size={18} />${n.person.ticker} · {n.source} · {ago(n.publishedAt, now)}{n.breaking && <span className="cp put" style={{ marginLeft: 4 }}>BREAKING</span>}</div>
+                  <div className="hl" style={{ marginTop: 4, fontWeight: 500 }}><span className={`cp ${n.call ?? "watch"}`} style={{ marginRight: 8 }}>{n.call === "call" ? "CALL ▲" : n.call === "put" ? "PUT ▼" : "WATCH"}</span>{n.title}</div>
                 </a>
               </li>
             )) : <li><Skel rows={6} /></li>}
@@ -347,19 +344,28 @@ function PostCard({ p, who, now, compact }: { p: Post; who: Who; now: number; co
 /* ============================== MARQUEE + helpers ============================== */
 
 function Marquee({ wire }: { wire: Wire | null }) {
-  const items = wire?.news.slice(0, 14) ?? [];
-  if (!items.length) return <div className="marquee" aria-hidden="true"><span className="label"><span className="dot dot-live up" />Live headlines</span><div className="viewport"><div className="skel" style={{ height: 12, width: "60%", marginLeft: 24 }} /></div></div>;
+  const now = useNow(30_000);
+  const items = wire?.news.slice(0, 16) ?? [];
+  const label = <span className="flag"><span className="dot" />BREAKING</span>;
+  if (!items.length) return <div className="breaking" aria-hidden="true">{label}<div className="viewport"><div className="skel" style={{ height: 12, width: "60%", marginLeft: 28 }} /></div></div>;
   const loop = [...items, ...items];
   return (
-    <div className="marquee" aria-label="Live headlines">
-      <span className="label"><span className="dot dot-live up" />Live headlines</span>
+    <div className="breaking" aria-label="Breaking headlines">
+      {label}
       <div className="viewport">
         <div className="track">
-          {loop.map((n, i) => (
-            <a key={i} className="item" href={n.url} target="_blank" rel="noreferrer" aria-hidden={i >= items.length ? true : undefined} tabIndex={i >= items.length ? -1 : undefined}>
-              <span className="t">${n.person.ticker}</span><span className="h">{n.title}</span><span className="src">{n.source}</span>
-            </a>
-          ))}
+          {loop.map((n, i) => {
+            const c = n.call ?? "watch";
+            return (
+              <a key={i} className="item" href={n.url} target="_blank" rel="noreferrer" aria-hidden={i >= items.length ? true : undefined} tabIndex={i >= items.length ? -1 : undefined}>
+                <span className={`cp ${c}`}>{c === "call" ? "CALL ▲" : c === "put" ? "PUT ▼" : "WATCH"}</span>
+                <span className="t">${n.person.ticker}</span>
+                <span className="h">{n.title}</span>
+                <span className="src">{n.source} · {ago(n.publishedAt, now)}</span>
+                {n.breaking && <span className="new">NEW</span>}
+              </a>
+            );
+          })}
         </div>
       </div>
     </div>

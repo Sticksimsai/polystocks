@@ -4,12 +4,13 @@ import { avatarStyle, initials } from "./demo";
 
 // ---------------- routing (hash based: works on any static host) ----------------
 
-export type Route = { page: "home"; anchor?: string } | { page: "terminal"; id: string } | { page: "leaderboard" };
+export type Route = { page: "home"; anchor?: string } | { page: "terminal"; id: string } | { page: "leaderboard" } | { page: "brand" };
 
 function parse(hash: string): Route {
   const h = hash.replace(/^#\/?/, "");
   if (h.startsWith("t/")) return { page: "terminal", id: decodeURIComponent(h.slice(2)) };
   if (h === "leaderboard") return { page: "leaderboard" };
+  if (h === "brand") return { page: "brand" };
   if (h.startsWith("home/")) return { page: "home", anchor: h.slice(5) };
   return { page: "home" };
 }
@@ -35,6 +36,7 @@ export const href = {
   section: (id: string) => `#/home/${id}`,
   terminal: (id: string) => `#/t/${encodeURIComponent(id)}`,
   leaderboard: "#/leaderboard",
+  brand: "#/brand",
 };
 
 // ---------------- formatting ----------------
@@ -189,6 +191,7 @@ export function TopBar({ route }: { route: Route }) {
           <a style={{ ["--d" as string]: ".15s" }} href={href.section("wire")}>Live wire</a>
           <a style={{ ["--d" as string]: ".2s" }} href={href.leaderboard} aria-current={route.page === "leaderboard" ? "page" : undefined}>Leaderboard</a>
           <a style={{ ["--d" as string]: ".25s" }} href={href.section("how")}>How it works</a>
+          <a style={{ ["--d" as string]: ".3s" }} href={href.brand} aria-current={route.page === "brand" ? "page" : undefined}>Brand</a>
         </nav>
         <form className="search" role="search" onSubmit={(e) => { e.preventDefault(); if (q.trim()) location.hash = href.terminal(q.trim().toLowerCase().replace(/^\$/, "").split(" ")[0]!); }}>
           <Icon name="search" size={18} />

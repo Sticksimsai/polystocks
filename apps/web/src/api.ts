@@ -152,7 +152,8 @@ export async function fetchHealth(): Promise<{ ok: boolean; mode?: string } | nu
 
 // ---------------- live signals (always real; never demo) ----------------
 
-export interface Headline { title: string; source: string; url: string; publishedAt: string }
+export type CallTag = "call" | "put" | "watch";
+export interface Headline { title: string; source: string; url: string; publishedAt: string; call?: CallTag; score?: number; breaking?: boolean }
 export interface PMarket { question: string; outcomes: { name: string; prob: number }[]; volumeUsd: number; volume24hUsd: number; url: string; endDate: string | null }
 export interface Post { id: string; text: string; author: string; handle: string; avatar: string | null; url: string; createdAt: string; likes: number; reposts: number }
 export interface Who { id: string; name: string; ticker: string }

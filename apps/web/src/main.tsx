@@ -2,6 +2,8 @@ import { StrictMode, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import Home from "./pages/Home";
 import Leaderboard from "./pages/Leaderboard";
+import Brand from "./pages/Brand";
+import { applyFont, currentFontId } from "./fonts";
 import Terminal from "./pages/Terminal";
 
 import Intro from "./Intro";
@@ -14,7 +16,7 @@ function App() {
   useEffect(() => {
     document.title = route.page === "terminal"
       ? `$${route.id.toUpperCase()} · Polystocks`
-      : route.page === "leaderboard" ? "Leaderboard · Polystocks" : "Polystocks: trade the people moving the markets";
+      : route.page === "leaderboard" ? "Leaderboard · Polystocks" : route.page === "brand" ? "Brand · Polystocks" : "Polystocks: trade the people moving the markets";
   }, [route]);
 
   // Cursor spotlight + gentle tilt on cards (one listener for the whole app).
@@ -60,5 +62,7 @@ function App() {
     </>
   );
 }
+
+if (currentFontId() !== "tight") applyFont(currentFontId());
 
 createRoot(document.getElementById("root")!).render(<StrictMode><App /></StrictMode>);

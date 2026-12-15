@@ -190,7 +190,7 @@ function NewsList({ s, loading, now }: { s: S; loading: boolean; now: number }) 
         <li key={i}>
           <a href={n.url} target="_blank" rel="noreferrer" style={{ display: "flex", gap: 14, alignItems: "baseline" }}>
             <span className="muted num" style={{ fontSize: 12, width: 64, flex: "none" }}>{ago(n.publishedAt, now)}</span>
-            <span style={{ flex: 1 }}><span className="hl" style={{ fontWeight: 500 }}>{n.title}</span><span className="muted" style={{ fontSize: 13 }}> · {n.source}</span></span>
+            <span style={{ flex: 1 }}><span className={`cp ${n.call ?? "watch"}`} style={{ marginRight: 8 }}>{n.call === "call" ? "CALL ▲" : n.call === "put" ? "PUT ▼" : "WATCH"}</span><span className="hl" style={{ fontWeight: 500 }}>{n.title}</span><span className="muted" style={{ fontSize: 13 }}> · {n.source}</span></span>
             <Icon name="ext" size={14} />
           </a>
         </li>
