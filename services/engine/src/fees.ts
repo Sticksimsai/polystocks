@@ -4,7 +4,7 @@ import {
   createCloseAccountInstruction,
   getAssociatedTokenAddressSync,
 } from "@solana/spl-token";
-import { bpsOf, repo, splitFees, type Subject } from "@polystocks/core";
+import { bpsOf, fundSplit, repo, splitFees, splitFundFees, type Subject } from "@polystocks/core";
 import type { EngineContext } from "./context.js";
 
 /**
@@ -14,18 +14,67 @@ import type { EngineContext } from "./context.js";
 export async function claimAllFees(ctx: EngineContext): Promise<void> {
   if (ctx.env.KILL_SWITCH) return;
   const platformId = ctx.env.LAUNCHLAB_PLATFORM_ID;
-  if (!platformId) {
-    ctx.log.warn("LAUNCHLAB_PLATFORM_ID not set; skipping fee claims");
-    return;
-  }
   const subjects = await repo.listSubjects(ctx.db, ["live", "graduated"]);
   for (const s of subjects) {
     try {
-      await claimForSubject(ctx, s, new PublicKey(platformId));
+      if (s.status === "graduated" && s.cpmmPoolId) await claimFundFees(ctx, s);
+      else if (platformId) await claimForSubject(ctx, s, new PublicKey(platformId));
     } catch (err) {
       ctx.log.error({ subject: s.id, err }, "fee claim failed");
     }
   }
+}
+
+/**
+ * Fund pools: collect the 1.75% creator fee (always SOL) and split it
+ * treasury / liquidity / platform (default 60 / 20 / 20).
+ */
+async function claimFundFees(ctx: EngineContext, s: Subject): Promise<void> {
+  const claimed = await ctx.pool.collectCreatorFee(s.cpmmPoolId!);
+  if (!claimed) return;
+  await unwrapWsol(ctx);
+  const split = splitFundFees(claimed.lamports, fundSplit(ctx.env));
+  const toFloat = bpsOf(split.treasury, ctx.env.SOLANA_FLOAT_BPS);
+  const fresh = await repo.recordFeeEvent(ctx.db, {
+    subjectId: s.id, source: "cpmm_creator", amountLamports: claimed.lamports,
+    aiLamports: split.treasury, platformLamports: split.platform, toFloatLamports: toFloat,
+    liquidityLamports: split.liquidity, signature: claimed.signature,
+  });
+  if (!fresh) return;
+  await payPlatform(ctx, s, split.platform);
+  ctx.log.info(
+    { subject: s.id, lamports: claimed.lamports.toString(), treasury: split.treasury.toString(), liquidity: split.liquidity.toString(), platform: split.platform.toString() },
+    "fund fees settled",
+  );
+}
+
+/** Locked LP earns the pool's LP fee share: harvest it and add it all back as liquidity. */
+export async function harvestLpFees(ctx: EngineContext): Promise<void> {
+  if (ctx.env.KILL_SWITCH) return;
+  for (const s of await repo.listSubjects(ctx.db, ["graduated"])) {
+    if (!s.cpmmPoolId) continue;
+    try {
+      const h = await ctx.walletLock.run(() => ctx.pool.harvestLockedLp(s.cpmmPoolId!));
+      if (h.lamports <= 0n || !h.signatures[0]) continue;
+      await repo.recordFeeEvent(ctx.db, {
+        subjectId: s.id, source: "cpmm_lp", amountLamports: h.lamports, aiLamports: 0n, platformLamports: 0n,
+        toFloatLamports: 0n, liquidityLamports: h.lamports, signature: h.signatures[0],
+      });
+      ctx.log.info({ subject: s.id, lamports: h.lamports.toString() }, "LP fees harvested into liquidity");
+    } catch (err) {
+      ctx.log.error({ subject: s.id, err }, "LP harvest failed");
+    }
+  }
+}
+
+async function payPlatform(ctx: EngineContext, s: Subject, lamports: bigint): Promise<void> {
+  const revenue = ctx.env.PLATFORM_REVENUE_WALLET;
+  if (!revenue || lamports <= 0n || revenue === ctx.owner.publicKey.toBase58()) return;
+  const tx = new Transaction().add(
+    SystemProgram.transfer({ fromPubkey: ctx.owner.publicKey, toPubkey: new PublicKey(revenue), lamports }),
+  );
+  const sig = await sendAndConfirmTransaction(ctx.conn, tx, [ctx.owner]);
+  await repo.audit(ctx.db, "engine", "platform_revenue_paid", s.id, { lamports, sig });
 }
 
 async function claimForSubject(ctx: EngineContext, s: Subject, platformId: PublicKey): Promise<void> {

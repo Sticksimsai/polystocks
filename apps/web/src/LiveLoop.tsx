@@ -19,7 +19,8 @@ const IMPULSE: Record<Kind, number> = { news: 0.012, poly: 0.007, long: 0.004, s
 const SAMPLE_MS = 40;
 const WINDOW = 300; // samples on screen (~12s)
 const EVENT_MS = 2600;
-const FLOW = ["Fees", "Treasury", "Hyperliquid", "Buyback", "Burn"];
+const INK = "#e8f0ff";
+const FLOW = ["2% fee", "Treasury", "Hyperliquid", "Buyback", "Burn"];
 const FALLBACK_OUTLETS = ["Reuters", "Bloomberg", "CNBC", "Financial Times", "The Verge"];
 
 export default function LiveLoop({ rows, wire }: { rows: SubjectRow[]; wire: Wire | null }) {
@@ -102,7 +103,7 @@ export default function LiveLoop({ rows, wire }: { rows: SubjectRow[]; wire: Wir
         }
         case "long": return { id, kind, idx, above, eyebrow: "Hyperliquid", title: `Long ${perp}-PERP · 3x`, tag: { text: "LONG", tone: "up" } };
         case "short": return { id, kind, idx, above, eyebrow: "Hyperliquid", title: `Short ${perp}-PERP · hedge`, tag: { text: "SHORT", tone: "down" } };
-        case "fees": return { id, kind, idx, above, eyebrow: "Trading fees", title: "80% routed to the treasury", tag: { text: "+0.8 SOL", tone: "flat" } };
+        case "fees": return { id, kind, idx, above, eyebrow: "2% fee, in SOL", title: "60% treasury · 20% pool · 20% platform", tag: { text: "+0.8 SOL", tone: "flat" } };
         case "profit": return { id, kind, idx, above, eyebrow: "Position closed", title: `${perp}-PERP profit locked`, tag: { text: "+$2,410", tone: "up" } };
         case "buyback": return { id, kind, idx, above, eyebrow: "Buyback", title: `4.8 SOL of $${cur.ticker} bought`, tag: { text: "BURNED", tone: "up" } };
       }
@@ -140,7 +141,7 @@ export default function LiveLoop({ rows, wire }: { rows: SubjectRow[]; wire: Wir
         acc += dt; evAcc += dt; feeAcc += dt;
         while (acc >= SAMPLE_MS) { step(); acc -= SAMPLE_MS; }
         if (evAcc >= EVENT_MS) { evAcc = 0; fire(SEQ[seqI++ % SEQ.length]!); }
-        if (feeAcc > 420) { feeAcc = 0; particles.push({ seg: 0, t: 0, speed: 0.008 + Math.random() * 0.004, tone: "#0a0a0a", r: 2.2 }); }
+        if (feeAcc > 420) { feeAcc = 0; particles.push({ seg: 0, t: 0, speed: 0.008 + Math.random() * 0.004, tone: INK, r: 2.2 }); }
       }
       const frac = paused.current || reduce ? 0 : acc / SAMPLE_MS;
 
@@ -157,7 +158,7 @@ export default function LiveLoop({ rows, wire }: { rows: SubjectRow[]; wire: Wir
       const Y = (v: number) => bottom - ((v - (lo - pad)) / (hi - lo + pad * 2)) * (bottom - top);
 
       // grid
-      cx.strokeStyle = "rgba(10,10,10,.07)"; cx.lineWidth = 1; cx.setLineDash([3, 6]);
+      cx.strokeStyle = "rgba(200,220,255,.07)"; cx.lineWidth = 1; cx.setLineDash([3, 6]);
       for (let g = 1; g <= 3; g++) { const y = top + ((bottom - top) * g) / 4; cx.beginPath(); cx.moveTo(0, y); cx.lineTo(cw, y); cx.stroke(); }
       cx.setLineDash([]);
 
@@ -177,14 +178,14 @@ export default function LiveLoop({ rows, wire }: { rows: SubjectRow[]; wire: Wir
       const grd = cx.createLinearGradient(0, top, 0, ch);
       grd.addColorStop(0, "rgba(34,197,94,.22)"); grd.addColorStop(1, "rgba(34,197,94,0)");
       cx.fillStyle = grd; cx.fill();
-      path(); cx.strokeStyle = "#0a0a0a"; cx.lineWidth = 2.4; cx.lineJoin = "round"; cx.stroke();
+      path(); cx.strokeStyle = "#9cc8ff"; cx.lineWidth = 2.4; cx.lineJoin = "round"; cx.stroke();
 
       // head
       const head = pts[pts.length - 1]!;
       const pulse = (now / 900) % 1;
       cx.beginPath(); cx.arc(head[0], head[1], 5 + pulse * 14, 0, Math.PI * 2); cx.fillStyle = `rgba(34,197,94,${0.28 * (1 - pulse)})`; cx.fill();
       cx.beginPath(); cx.arc(head[0], head[1], 5, 0, Math.PI * 2); cx.fillStyle = "#22c55e"; cx.fill();
-      cx.lineWidth = 2; cx.strokeStyle = "#fff"; cx.stroke();
+      cx.lineWidth = 2; cx.strokeStyle = "#07101f"; cx.stroke();
       // price tag at head
       const px = Math.exp(vis[vis.length - 1]!);
       if (priceRef.current) priceRef.current.textContent = price(px);
@@ -204,10 +205,10 @@ export default function LiveLoop({ rows, wire }: { rows: SubjectRow[]; wire: Wir
         const x = X(e.idx), y = Y(v);
         const far = e.id % 4 >= 2;
         const ly = e.above ? Math.max(8, y - (far ? 150 : 96)) : Math.min(ch - 74, y + (far ? 104 : 52));
-        const tone = e.tag?.tone === "down" ? "#ef4444" : e.kind === "news" || e.kind === "poly" || e.kind === "fees" ? "#0a0a0a" : "#22c55e";
-        cx.strokeStyle = "rgba(10,10,10,.28)"; cx.lineWidth = 1;
+        const tone = e.tag?.tone === "down" ? "#ef4444" : e.kind === "news" || e.kind === "poly" || e.kind === "fees" ? INK : "#22c55e";
+        cx.strokeStyle = "rgba(200,220,255,.28)"; cx.lineWidth = 1;
         cx.beginPath(); cx.moveTo(x, y); cx.lineTo(x, e.above ? ly + 46 : ly); cx.stroke();
-        cx.beginPath(); cx.arc(x, y, 5.5, 0, Math.PI * 2); cx.fillStyle = "#fff"; cx.fill();
+        cx.beginPath(); cx.arc(x, y, 5.5, 0, Math.PI * 2); cx.fillStyle = "#07101f"; cx.fill();
         cx.lineWidth = 2.5; cx.strokeStyle = tone; cx.stroke();
         const el = labelRefs.current.get(e.id);
         if (el) {
@@ -224,14 +225,14 @@ export default function LiveLoop({ rows, wire }: { rows: SubjectRow[]; wire: Wir
       fx.setTransform(dpr, 0, 0, dpr, 0, 0);
       fx.clearRect(0, 0, fw, fh);
       const ny = 22, nx = (k: number) => 20 + (k * (fw - 40)) / (FLOW.length - 1);
-      fx.strokeStyle = "rgba(10,10,10,.16)"; fx.lineWidth = 2;
+      fx.strokeStyle = "rgba(200,220,255,.16)"; fx.lineWidth = 2;
       fx.beginPath(); fx.moveTo(nx(0), ny); fx.lineTo(nx(FLOW.length - 1), ny); fx.stroke();
       for (let k = particles.length - 1; k >= 0; k--) {
         const q = particles[k]!;
         if (!paused.current) q.t += q.speed * (dt / 16);
         if (q.t >= 1) {
           nodePulse[q.seg + 1] = Math.max(nodePulse[q.seg + 1]!, 0.6);
-          if (q.seg < FLOW.length - 2 && q.tone !== "#0a0a0a" && q.seg >= 2) { q.seg++; q.t = 0; continue; }
+          if (q.seg < FLOW.length - 2 && q.tone !== INK && q.seg >= 2) { q.seg++; q.t = 0; continue; }
           particles.splice(k, 1); continue;
         }
         if (q.t < 0) continue;
@@ -243,8 +244,8 @@ export default function LiveLoop({ rows, wire }: { rows: SubjectRow[]; wire: Wir
         const pz = nodePulse[k]!;
         if (pz > 0) { fx.beginPath(); fx.arc(nx(k), ny, 9 + pz * 10, 0, Math.PI * 2); fx.fillStyle = `rgba(34,197,94,${0.25 * pz})`; fx.fill(); }
         fx.beginPath(); fx.arc(nx(k), ny, 8, 0, Math.PI * 2);
-        fx.fillStyle = k === FLOW.length - 1 ? "#0a0a0a" : "#fff"; fx.fill();
-        fx.lineWidth = 2; fx.strokeStyle = pz > 0.05 ? "#22c55e" : "#0a0a0a"; fx.stroke();
+        fx.fillStyle = k === FLOW.length - 1 ? "#5092CC" : "#07101f"; fx.fill();
+        fx.lineWidth = 2; fx.strokeStyle = pz > 0.05 ? "#22c55e" : INK; fx.stroke();
       });
 
       raf = requestAnimationFrame(frame);

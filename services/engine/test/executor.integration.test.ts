@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createLogger, createPool, loadEnv, migrate, repo, type Db } from "@polystocks/core";
-import type { EngineContext } from "../src/context.js";
+import { Mutex, type EngineContext } from "../src/context.js";
 import { executeNext } from "../src/executor.js";
 
 /**
@@ -33,7 +33,7 @@ d("executor (paper mode, fake venues)", () => {
     });
     ctx = {
       env, db, log: createLogger("test", "silent"),
-      conn: {} as never, owner: {} as never,
+      conn: {} as never, owner: {} as never, pool: {} as never, walletLock: new Mutex(),
       hl: { mid: async (c: string) => prices[c] ?? 1 } as never,
       launchlab: {
         quoteCurveBuy: async (_: unknown, lamports: bigint) => ({ lamportsIn: lamports, tokensOut: lamports * 10n, priceImpactBps: 20 }),
@@ -105,5 +105,41 @@ d("executor (paper mode, fake venues)", () => {
     await repo.insertIntent(db, intent({}) as never);
     await executeNext(ctx);
     expect(await repo.listPositions(db, "elon")).toHaveLength(0);
+  });
+});
+
+d("fund ledger (CPMM pool)", () => {
+  let db: Db;
+  beforeAll(async () => {
+    db = createPool(url!, 2);
+  });
+  afterAll(async () => { await db.end(); });
+
+  it("routes the liquidity share of fees into the liquidity buffer and snapshots work", async () => {
+    await repo.upsertSubject(db, { id: "jensen", displayName: "Jensen Huang", ticker: "JENSEN", watchlist: {} });
+    await repo.markFundLaunched(db, "jensen", {
+      mint: "So11111111111111111111111111111111111111112x", poolId: "pool-j", decimals: 6,
+      supplyRaw: 1_000_000_000_000_000n, seedLamports: 2_500_000_000n, seedUsd: 500,
+    });
+    const ok = await repo.recordFeeEvent(db, {
+      subjectId: "jensen", source: "cpmm_creator", amountLamports: 1_000_000_000n, aiLamports: 600_000_000n,
+      platformLamports: 200_000_000n, toFloatLamports: 150_000_000n, liquidityLamports: 200_000_000n, signature: "fee-j-1",
+    });
+    expect(ok).toBe(true);
+    const b = await repo.getBalances(db, "jensen");
+    expect(b.liquidityBufferLamports).toBe(200_000_000n);
+    expect(b.floatLamports).toBe(150_000_000n);
+    expect(b.pendingToVenueLamports).toBe(450_000_000n);
+    expect(await repo.debitLiquidity(db, "jensen", 300_000_000n)).toBe(false);
+    expect(await repo.debitLiquidity(db, "jensen", 200_000_000n)).toBe(true);
+
+    await repo.insertSnapshot(db, "jensen", {
+      solReserve: 2_500_000_000n, tokenReserve: 1_000_000_000_000_000n, priceSol: 2.5e-9, solUsd: 200, burnedRaw: 0n, treasuryUsd: 100,
+    });
+    const snap = await repo.latestSnapshot(db, "jensen");
+    expect(snap?.priceSol).toBeCloseTo(2.5e-9, 15);
+    const s = await repo.getSubject(db, "jensen");
+    expect(s?.status).toBe("graduated");
+    expect(s?.supplyRaw).toBe(1_000_000_000_000_000n);
   });
 });

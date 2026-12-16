@@ -1,5 +1,6 @@
 export * from "./types.js";
 export * from "./fees.js";
+export * from "./fund.js";
 export * from "./risk.js";
 export * from "./buyback.js";
 export * from "./config.js";

@@ -1,7 +1,7 @@
 import cors from "@fastify/cors";
 import rateLimit from "@fastify/rate-limit";
 import Fastify, { type FastifyInstance } from "fastify";
-import { repo, type Db, type Env } from "@polystocks/core";
+import { backingPerToken, repo, type Db, type Env } from "@polystocks/core";
 import { PROFILES, mids, news, polymarket, posts, xEnabled, type Profile } from "./signals.js";
 
 const LAMPORTS = 1e9;
@@ -15,6 +15,107 @@ export async function buildApp(env: Env, db: Db): Promise<FastifyInstance> {
   app.get("/health", async () => {
     await db.query("SELECT 1");
     return { ok: true, mode: env.TRADING_MODE, killSwitch: env.KILL_SWITCH, xEnabled: xEnabled() };
+  });
+
+  // ---------------- the fund: pool, backing, flows ----------------
+
+  /** The mechanics as configured, so the site never hard-codes them. */
+  const mechanics = () => ({
+    feeTotalBps: 200,
+    feeRaydiumBps: 25,
+    feeOursBps: 175,
+    split: { treasuryBps: env.FEE_TREASURY_BPS, liquidityBps: env.FEE_LIQUIDITY_BPS, platformBps: env.FEE_PLATFORM_BPS },
+    profitLockBps: env.PROFIT_LOCK_BPS,
+    profitLiquidityBps: env.PROFIT_LIQUIDITY_BPS,
+    floor: { maxMultiplier: env.FLOOR_MAX_MULTIPLIER, fullDiscountBps: env.FLOOR_FULL_DISCOUNT_BPS },
+    drip: { minSec: env.DRIP_MIN_INTERVAL_SEC, maxSec: env.DRIP_MAX_INTERVAL_SEC },
+    lpLocked: true,
+  });
+
+  app.get<{ Params: { id: string } }>("/v1/fund/:id", async (req, reply) => {
+    const s = await repo.getSubject(db, req.params.id);
+    const profile = PROFILES.find((p) => p.id === req.params.id);
+    if (!s && !profile) return reply.code(404).send({ error: "unknown fund" });
+    const solUsd = (await mids().catch(() => ({} as Record<string, number>)))["SOL"] ?? null;
+    reply.header("cache-control", "public, max-age=10");
+    const base = { id: req.params.id, name: s?.displayName ?? profile!.name, ticker: s?.ticker ?? profile!.ticker, mechanics: mechanics(), solUsd };
+    if (!s?.mint || !s.cpmmPoolId) return { ...base, status: "prelaunch" as const, plannedSeedUsd: 500 };
+
+    const [snap, tre, bal, burned, liq, fees, bb24] = await Promise.all([
+      repo.latestSnapshot(db, s.id),
+      repo.loadTreasuryState(db, s.id),
+      repo.getBalances(db, s.id),
+      repo.burnedTotal(db, s.id),
+      repo.liquidityTotals(db, s.id),
+      db.query(
+        `SELECT COALESCE(SUM(amount_lamports),0) t, COALESCE(SUM(ai_lamports),0) a, COALESCE(SUM(liquidity_lamports),0) l,
+                COALESCE(SUM(platform_lamports),0) p FROM fee_events WHERE subject_id = $1`, [s.id]),
+      db.query(
+        `SELECT COALESCE(SUM(lamports_in),0) l, count(*)::int n FROM buybacks
+         WHERE subject_id = $1 AND status = 'confirmed' AND created_at > now() - interval '24 hours'`, [s.id]),
+    ]);
+    const supply = s.supplyRaw ?? 0n;
+    const dec = s.decimals;
+    const sol = snap?.solUsd ?? solUsd ?? 0;
+    const priceUsd = snap ? snap.priceSol * sol : null;
+    const live = Number(supply - burned) / 10 ** dec;
+    const backing = backingPerToken(tre.equityUsd, supply, burned, dec);
+    const f = fees.rows[0]!;
+    return {
+      ...base,
+      status: "live" as const,
+      mint: s.mint, poolId: s.cpmmPoolId, decimals: dec, launchedAt: s.launchedAt, seedUsd: s.seedUsd,
+      supply: Number(supply) / 10 ** dec,
+      burned: Number(burned) / 10 ** dec,
+      price: priceUsd != null ? { usd: priceUsd, sol: snap!.priceSol } : null,
+      marketCapUsd: priceUsd != null ? priceUsd * live : null,
+      pool: snap ? {
+        solReserve: Number(snap.solReserve) / LAMPORTS,
+        tokenReserve: Number(snap.tokenReserve) / 10 ** dec,
+        liquidityUsd: (Number(snap.solReserve) / LAMPORTS) * sol * 2,
+        at: snap.at,
+      } : null,
+      backing: { perTokenUsd: backing, treasuryUsd: tre.equityUsd, belowFloor: priceUsd != null && backing > 0 && priceUsd < backing },
+      treasury: {
+        equityUsd: tre.equityUsd,
+        haltedUntil: tre.haltedUntil,
+        buybackBufferSol: lamportsToSol(bal.buybackBufferLamports),
+        floatSol: lamportsToSol(bal.floatLamports),
+        liquidityBufferSol: lamportsToSol(bal.liquidityBufferLamports),
+        pendingToVenueSol: lamportsToSol(bal.pendingToVenueLamports),
+        positions: (await repo.listPositions(db, s.id)).map((p) => ({ venue: p.venue, market: p.market, side: p.side, notionalUsd: p.notionalUsd })),
+      },
+      feesLifetimeSol: { total: lamportsToSol(f.t), treasury: lamportsToSol(f.a), liquidity: lamportsToSol(f.l), platform: lamportsToSol(f.p) },
+      liquidityAdded: { sol: lamportsToSol(liq.lamports), adds: liq.adds },
+      buybacks24h: { sol: lamportsToSol(bb24.rows[0]!.l), count: Number(bb24.rows[0]!.n) },
+    };
+  });
+
+  /** Price history from the pool indexer. range: 1h | 1d | 1w | 1m | all */
+  app.get<{ Params: { id: string }; Querystring: { range?: string } }>("/v1/fund/:id/chart", async (req, reply) => {
+    const ms: Record<string, number> = { "1h": 3.6e6, "1d": 8.64e7, "1w": 6.048e8, "1m": 2.592e9, all: 3.2e10 };
+    const span = ms[req.query.range ?? "1d"] ?? ms["1d"]!;
+    const s = await repo.getSubject(db, req.params.id);
+    if (!s) return reply.code(404).send({ error: "unknown fund" });
+    const rows = await repo.snapshotsSince(db, s.id, new Date(Date.now() - span), 600);
+    const live = (burned: bigint) => Number((s.supplyRaw ?? 0n) - burned) / 10 ** s.decimals;
+    reply.header("cache-control", "public, max-age=15");
+    return rows.map((r) => ({
+      t: Math.floor(r.at.getTime() / 1000),
+      price: r.priceSol * r.solUsd,
+      backing: live(r.burnedRaw) > 0 ? r.treasuryUsd / live(r.burnedRaw) : 0,
+      liquidityUsd: (Number(r.solReserve) / LAMPORTS) * r.solUsd * 2,
+    }));
+  });
+
+  app.get<{ Params: { id: string } }>("/v1/fund/:id/liquidity", async (req) => {
+    const r = await db.query(
+      `SELECT kind, lamports_in, tokens_in, lp_locked, lock_nft, signature, status, note, created_at
+       FROM liquidity_adds WHERE subject_id = $1 ORDER BY created_at DESC LIMIT 50`, [req.params.id]);
+    return r.rows.map((x) => ({
+      kind: x.kind, sol: lamportsToSol(x.lamports_in), lpLocked: x.lp_locked, lockNft: x.lock_nft,
+      signature: x.signature, status: x.status, note: x.note, at: x.created_at,
+    }));
   });
 
   // ---------------- live signals: news, Polymarket, X posts, prices ----------------

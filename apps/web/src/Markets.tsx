@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import type { SubjectRow, Wire } from "./api";
 import { CATEGORIES, candles, person, stats, type Category } from "./demo";
+import { FUND_ID } from "./lib/fund";
 import { Avatar, DemoNote, Icon, Sparkline, compactUsd, href, pct, price, sol } from "./ui";
 
 type Filter = "all" | "trending" | "watch" | Category;
@@ -29,7 +30,7 @@ export default function Markets({ rows, wire, demo, title = true, limit }: { row
       const s = stats(r.id);
       return sort === "volume" ? s.vol24 : sort === "mcap" ? s.mcap : sort === "change" ? r.dayChangePct : sort === "treasury" ? r.equityUsd : s.vol24 * (1 + Math.abs(r.dayChangePct) / 20);
     };
-    out = [...out].sort((a, b) => key(b) - key(a));
+    out = [...out].sort((a, b) => (a.id === FUND_ID ? -1 : b.id === FUND_ID ? 1 : key(b) - key(a)));
     return limit ? out.slice(0, limit) : out;
   }, [rows, filter, sort, q, limit]);
 
@@ -130,16 +131,17 @@ function MarketCard({ r, wire, i }: { r: SubjectRow; wire: Wire | null; i: numbe
   const news = wire?.news.find((x) => x.person.id === r.id);
   const pm = wire?.markets.find((x) => x.person.id === r.id);
   const up = r.dayChangePct >= 0;
+  const isFund = r.id === FUND_ID;
   const go = () => { location.hash = href.terminal(r.id); };
   return (
-    <article className="mk" style={{ animationDelay: `${0.04 * i}s` }} onClick={go}>
+    <article className={`mk${isFund ? " mk-fund" : " mk-soon"}`} style={{ animationDelay: `${0.04 * i}s` }} onClick={go}>
       <header className="mk-h">
         <Avatar id={r.id} name={r.name} size={40} />
         <div className="mk-id">
           <a href={href.terminal(r.id)} className="mk-name" onClick={(e) => e.stopPropagation()}>{r.name}</a>
           <span className="muted sm">${r.ticker} · {p?.category}</span>
         </div>
-        {r.halted && <span className="chip chip-warn" title="AI trader paused until 00:00 UTC">Paused</span>}
+        {isFund ? <span className="chip chip-blue"><span className="dot dot-live" />First fund</span> : <span className="soon">Coming soon</span>}
         <span className={`chg ${up ? "up" : "down"}`}>{pct(r.dayChangePct)}</span>
       </header>
 
@@ -171,10 +173,14 @@ function MarketCard({ r, wire, i }: { r: SubjectRow; wire: Wire | null; i: numbe
         <div><span>Bought back</span><b className="num">{sol(r.boughtBack24hSol)}</b></div>
       </div>
 
-      <div className="mk-act">
-        <a className="b-buy" href={href.terminal(r.id)} onClick={(e) => e.stopPropagation()}>Buy ${r.ticker}</a>
-        <a className="b-sell" href={href.terminal(r.id)} onClick={(e) => e.stopPropagation()}>Sell</a>
-      </div>
+      {isFund ? (
+        <div className="mk-act">
+          <a className="b-buy" href={href.terminal(r.id)} onClick={(e) => e.stopPropagation()}>Buy ${r.ticker}</a>
+          <a className="b-sell" href={href.terminal(r.id)} onClick={(e) => e.stopPropagation()}>Sell</a>
+        </div>
+      ) : (
+        <div className="mk-act one"><a className="b-soon" href={href.terminal(r.id)} onClick={(e) => e.stopPropagation()}>Preview the fund</a></div>
+      )}
     </article>
   );
 }

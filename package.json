@@ -20,6 +20,7 @@
     "migrate": "npm run migrate -w @polystocks/core",
     "platform:create": "tsx scripts/create-platform.ts",
     "subject:launch": "tsx scripts/launch-subject.ts",
+    "fund:launch": "tsx scripts/launch-fund.ts",
     "build:web": "npm run build -w @polystocks/web"
   },
   "devDependencies": {

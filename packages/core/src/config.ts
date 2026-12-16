@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { DripConfig } from "./buyback.js";
+import type { FloorConfig, FundSplitBps } from "./fund.js";
 import type { RiskConfig, Venue } from "./types.js";
 
 const bool = z
@@ -40,7 +41,27 @@ const schema = z.object({
   JITO_TIP_LAMPORTS: z.coerce.bigint().default(10_000n),
   USE_JITO: bool.default("true"),
 
-  // ---- Fee split ----
+  // ---- Fund pool (Raydium CPMM) ----
+  /** CPMM AmmConfig index. 24 = 0.25% trade fee + 1.75% creator fee (2% total per trade). */
+  CPMM_CONFIG_INDEX: int(24),
+  /** Our 1.75% creator fee, split three ways. Must add up to 10000. */
+  FEE_TREASURY_BPS: bps(6000),
+  FEE_LIQUIDITY_BPS: bps(2000),
+  FEE_PLATFORM_BPS: bps(2000),
+  /** Above the backing floor, this share of each locked profit deepens the pool instead of buying back. */
+  PROFIT_LIQUIDITY_BPS: bps(5000),
+  /** Buyback multiplier when price is far below backing, and the discount where it maxes out. */
+  FLOOR_MAX_MULTIPLIER: z.coerce.number().min(1).max(10).default(3),
+  FLOOR_FULL_DISCOUNT_BPS: bps(2000),
+  /** Add liquidity once the liquidity buffer holds at least this much. */
+  LIQUIDITY_MIN_LAMPORTS: z.coerce.bigint().default(50_000_000n),
+  LIQUIDITY_INTERVAL_SEC: int(300),
+  /** Pool price snapshots for charts and the backing floor. */
+  SNAPSHOT_INTERVAL_SEC: int(30),
+  /** Harvest LP fees from the locked liquidity. */
+  LP_HARVEST_INTERVAL_SEC: int(3600),
+
+  // ---- Fee split (legacy LaunchLab path) ----
   /** Share of every fee that goes to the subject's AI treasury (8000 = 80%). */
   AI_TREASURY_BPS: bps(8000),
   /** Part of the AI share kept on Solana as float to front instant buybacks (2500 = 25%). */
@@ -121,6 +142,10 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
     const issues = parsed.error.issues.map((i) => `  ${i.path.join(".")}: ${i.message}`).join("\n");
     throw new Error(`Invalid environment:\n${issues}`);
   }
+  const d = parsed.data;
+  if (d.FEE_TREASURY_BPS + d.FEE_LIQUIDITY_BPS + d.FEE_PLATFORM_BPS !== 10_000) {
+    throw new Error("Invalid environment:\n  FEE_TREASURY_BPS + FEE_LIQUIDITY_BPS + FEE_PLATFORM_BPS must equal 10000");
+  }
   if (source === process.env) cached = parsed.data;
   return parsed.data;
 }
@@ -144,6 +169,14 @@ export function riskConfig(env: Env): RiskConfig {
     enabledVenues: env.ENABLED_VENUES.filter((v): v is Venue => v === "hyperliquid" || v === "polymarket"),
     blockedMarkets: env.BLOCKED_MARKETS,
   };
+}
+
+export function fundSplit(env: Env): FundSplitBps {
+  return { treasury: env.FEE_TREASURY_BPS, liquidity: env.FEE_LIQUIDITY_BPS, platform: env.FEE_PLATFORM_BPS };
+}
+
+export function floorConfig(env: Env): FloorConfig {
+  return { maxMultiplier: env.FLOOR_MAX_MULTIPLIER, fullDiscountBps: env.FLOOR_FULL_DISCOUNT_BPS };
 }
 
 export function dripConfig(env: Env): DripConfig {

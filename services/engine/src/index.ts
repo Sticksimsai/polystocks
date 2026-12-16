@@ -1,4 +1,4 @@
-import { Hyperliquid, LaunchLab, connection, keypairFromSecret } from "@polystocks/chain";
+import { FundPool, Hyperliquid, LaunchLab, connection, keypairFromSecret } from "@polystocks/chain";
 import {
   createLogger,
   createPool,
@@ -10,10 +10,11 @@ import {
   shutdownSignal,
 } from "@polystocks/core";
 import { DripScheduler } from "./buybacks.js";
-import type { EngineContext } from "./context.js";
+import { Mutex, type EngineContext } from "./context.js";
 import { markEquity } from "./equity.js";
 import { executeNext } from "./executor.js";
-import { claimAllFees } from "./fees.js";
+import { claimAllFees, harvestLpFees } from "./fees.js";
+import { deepenPools, snapshotPools } from "./liquidity.js";
 
 const log = createLogger("engine");
 
@@ -33,8 +34,14 @@ async function main(): Promise<void> {
     cluster: env.SOLANA_CLUSTER,
     jito: env.USE_JITO ? { blockEngineUrl: env.JITO_BLOCK_ENGINE_URL, tipLamports: env.JITO_TIP_LAMPORTS } : undefined,
   });
+  const pool = await FundPool.create({
+    connection: conn,
+    owner,
+    cluster: env.SOLANA_CLUSTER,
+    jito: env.USE_JITO ? { blockEngineUrl: env.JITO_BLOCK_ENGINE_URL, tipLamports: env.JITO_TIP_LAMPORTS } : undefined,
+  });
   const hl = new Hyperliquid({ agentPrivateKey: env.HL_AGENT_PRIVATE_KEY, testnet: env.HL_TESTNET });
-  const ctx: EngineContext = { env, log, db, conn, owner, launchlab, hl };
+  const ctx: EngineContext = { env, log, db, conn, owner, launchlab, pool, hl, walletLock: new Mutex() };
 
   log.info(
     {
@@ -42,7 +49,7 @@ async function main(): Promise<void> {
       cluster: env.SOLANA_CLUSTER,
       mode: env.TRADING_MODE,
       killSwitch: env.KILL_SWITCH,
-      aiBps: env.AI_TREASURY_BPS,
+      split: `${env.FEE_TREASURY_BPS}/${env.FEE_LIQUIDITY_BPS}/${env.FEE_PLATFORM_BPS}`,
     },
     "engine starting",
   );
@@ -56,6 +63,9 @@ async function main(): Promise<void> {
     runLoop("fees", log, () => claimAllFees(ctx), () => env.FEE_CLAIM_INTERVAL_SEC * 1000, signal),
     runLoop("equity", log, () => markEquity(ctx), () => 30_000, signal),
     runLoop("drip", log, () => drip.tick(), () => 2_000, signal),
+    runLoop("snapshots", log, () => snapshotPools(ctx), () => env.SNAPSHOT_INTERVAL_SEC * 1000, signal),
+    runLoop("liquidity", log, () => deepenPools(ctx), () => env.LIQUIDITY_INTERVAL_SEC * 1000, signal),
+    runLoop("lp-harvest", log, () => harvestLpFees(ctx), () => env.LP_HARVEST_INTERVAL_SEC * 1000, signal),
     runLoop(
       "executor",
       log,

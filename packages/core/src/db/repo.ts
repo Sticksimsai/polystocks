@@ -15,6 +15,10 @@ export interface Subject {
   hlSubaccount: string | null;
   status: "draft" | "live" | "graduated" | "paused";
   watchlist: Watchlist;
+  decimals: number;
+  supplyRaw: bigint | null;
+  seedUsd: number | null;
+  launchedAt: Date | null;
 }
 
 /** What the AI watches for a subject. */
@@ -38,6 +42,10 @@ function toSubject(r: Record<string, unknown>): Subject {
     hlSubaccount: (r.hl_subaccount as string) ?? null,
     status: r.status as Subject["status"],
     watchlist: (r.watchlist as Watchlist) ?? {},
+    decimals: r.decimals != null ? Number(r.decimals) : 6,
+    supplyRaw: r.supply_raw != null ? BigInt(r.supply_raw as string) : null,
+    seedUsd: r.seed_usd != null ? Number(r.seed_usd) : null,
+    launchedAt: r.launched_at ? new Date(r.launched_at as string) : null,
   };
 }
 
@@ -90,12 +98,14 @@ export interface TreasuryBalances {
   floatLamports: bigint;
   pendingToVenueLamports: bigint;
   owedFromVenueUsd: number;
+  liquidityBufferLamports: bigint;
 }
 
 export async function getBalances(q: Q, subjectId: string): Promise<TreasuryBalances> {
   const r = (
     await q.query(
-      `SELECT buyback_buffer_lamports, float_lamports, pending_to_venue_lamports, owed_from_venue_usd
+      `SELECT buyback_buffer_lamports, float_lamports, pending_to_venue_lamports, owed_from_venue_usd,
+              liquidity_buffer_lamports
        FROM treasuries WHERE subject_id = $1`,
       [subjectId],
     )
@@ -106,6 +116,7 @@ export async function getBalances(q: Q, subjectId: string): Promise<TreasuryBala
     floatLamports: BigInt(r.float_lamports),
     pendingToVenueLamports: BigInt(r.pending_to_venue_lamports),
     owedFromVenueUsd: Number(r.owed_from_venue_usd),
+    liquidityBufferLamports: BigInt(r.liquidity_buffer_lamports ?? 0),
   };
 }
 
@@ -160,22 +171,26 @@ export async function recordFeeEvent(
     aiLamports: bigint;
     platformLamports: bigint;
     toFloatLamports: bigint;
+    /** Share earmarked for deepening the pool (fund mechanics). */
+    liquidityLamports?: bigint;
     signature: string | null;
   },
 ): Promise<boolean> {
   return withTx(db, async (c) => {
     const ins = await c.query(
-      `INSERT INTO fee_events (subject_id, source, amount_lamports, ai_lamports, platform_lamports, signature)
-       VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT (signature) DO NOTHING RETURNING id`,
-      [e.subjectId, e.source, e.amountLamports.toString(), e.aiLamports.toString(), e.platformLamports.toString(), e.signature],
+      `INSERT INTO fee_events (subject_id, source, amount_lamports, ai_lamports, platform_lamports, liquidity_lamports, signature)
+       VALUES ($1,$2,$3,$4,$5,$6,$7) ON CONFLICT (signature) DO NOTHING RETURNING id`,
+      [e.subjectId, e.source, e.amountLamports.toString(), e.aiLamports.toString(), e.platformLamports.toString(),
+       (e.liquidityLamports ?? 0n).toString(), e.signature],
     );
     if (ins.rowCount === 0) return false; // already processed
     const toVenue = e.aiLamports - e.toFloatLamports;
     await c.query(
       `UPDATE treasuries SET float_lamports = float_lamports + $2,
-         pending_to_venue_lamports = pending_to_venue_lamports + $3, updated_at = now()
+         pending_to_venue_lamports = pending_to_venue_lamports + $3,
+         liquidity_buffer_lamports = liquidity_buffer_lamports + $4, updated_at = now()
        WHERE subject_id = $1`,
-      [e.subjectId, e.toFloatLamports.toString(), toVenue.toString()],
+      [e.subjectId, e.toFloatLamports.toString(), toVenue.toString(), (e.liquidityLamports ?? 0n).toString()],
     );
     return true;
   });
@@ -190,7 +205,9 @@ export async function frontProfitLock(
   subjectId: string,
   lamports: bigint,
   usd: number,
+  target: "buyback" | "liquidity" = "buyback",
 ): Promise<bigint> {
+  const col = target === "liquidity" ? "liquidity_buffer_lamports" : "buyback_buffer_lamports";
   return withTx(db, async (c) => {
     const r = (
       await c.query("SELECT float_lamports FROM treasuries WHERE subject_id = $1 FOR UPDATE", [subjectId])
@@ -200,7 +217,7 @@ export async function frontProfitLock(
     const movedUsd = lamports > 0n ? (usd * Number(moved)) / Number(lamports) : 0;
     await c.query(
       `UPDATE treasuries SET float_lamports = float_lamports - $2,
-         buyback_buffer_lamports = buyback_buffer_lamports + $2,
+         ${col} = ${col} + $2,
          owed_from_venue_usd = owed_from_venue_usd + $3, updated_at = now()
        WHERE subject_id = $1`,
       [subjectId, moved.toString(), movedUsd],
@@ -402,4 +419,118 @@ export async function audit(q: Q, actor: string, action: string, subjectId: stri
     "INSERT INTO audit_log (actor, action, subject_id, detail) VALUES ($1,$2,$3,$4)",
     [actor, action, subjectId, JSON.stringify(detail, (_k, v) => (typeof v === "bigint" ? v.toString() : v))],
   );
+}
+
+// ---------------- fund: liquidity + snapshots ----------------
+
+export async function debitLiquidity(q: Q, subjectId: string, lamports: bigint): Promise<boolean> {
+  const r = await q.query(
+    `UPDATE treasuries SET liquidity_buffer_lamports = liquidity_buffer_lamports - $2, updated_at = now()
+     WHERE subject_id = $1 AND liquidity_buffer_lamports >= $2`,
+    [subjectId, lamports.toString()],
+  );
+  return r.rowCount === 1;
+}
+
+export async function creditLiquidity(q: Q, subjectId: string, lamports: bigint): Promise<void> {
+  await q.query(
+    `UPDATE treasuries SET liquidity_buffer_lamports = liquidity_buffer_lamports + $2, updated_at = now()
+     WHERE subject_id = $1`,
+    [subjectId, lamports.toString()],
+  );
+}
+
+export async function recordLiquidityAdd(
+  q: Q,
+  a: {
+    subjectId: string; kind: "seed" | "fees" | "profit"; lamportsIn: bigint; swappedLamports: bigint | null;
+    tokensIn: bigint | null; lpLocked: bigint | null; lockNft: string | null; signature: string | null;
+    status: "confirmed" | "skipped" | "failed"; note?: string;
+  },
+): Promise<void> {
+  await q.query(
+    `INSERT INTO liquidity_adds (subject_id, kind, lamports_in, swapped_lamports, tokens_in, lp_locked, lock_nft, signature, status, note)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) ON CONFLICT (signature) DO NOTHING`,
+    [a.subjectId, a.kind, a.lamportsIn.toString(), a.swappedLamports?.toString() ?? null, a.tokensIn?.toString() ?? null,
+     a.lpLocked?.toString() ?? null, a.lockNft, a.signature, a.status, a.note ?? null],
+  );
+}
+
+export async function markFundLaunched(
+  q: Q,
+  id: string,
+  p: { mint: string; poolId: string; decimals: number; supplyRaw: bigint; seedLamports: bigint; seedUsd: number },
+): Promise<void> {
+  await q.query(
+    `UPDATE subjects SET mint = $2, cpmm_pool_id = $3, status = 'graduated', decimals = $4, supply_raw = $5,
+       seed_lamports = $6, seed_usd = $7, launched_at = now() WHERE id = $1`,
+    [id, p.mint, p.poolId, p.decimals, p.supplyRaw.toString(), p.seedLamports.toString(), p.seedUsd],
+  );
+}
+
+export interface PoolSnapshot {
+  at: Date;
+  solReserve: bigint;
+  tokenReserve: bigint;
+  priceSol: number;
+  solUsd: number;
+  burnedRaw: bigint;
+  treasuryUsd: number;
+}
+
+export async function insertSnapshot(q: Q, subjectId: string, s: Omit<PoolSnapshot, "at">): Promise<void> {
+  await q.query(
+    `INSERT INTO pool_snapshots (subject_id, sol_reserve, token_reserve, price_sol, sol_usd, burned_raw, treasury_usd)
+     VALUES ($1,$2,$3,$4,$5,$6,$7) ON CONFLICT DO NOTHING`,
+    [subjectId, s.solReserve.toString(), s.tokenReserve.toString(), s.priceSol, s.solUsd, s.burnedRaw.toString(), s.treasuryUsd],
+  );
+}
+
+const snapRow = (r: Record<string, unknown>): PoolSnapshot => ({
+  at: new Date(r.at as string),
+  solReserve: BigInt(r.sol_reserve as string),
+  tokenReserve: BigInt(r.token_reserve as string),
+  priceSol: Number(r.price_sol),
+  solUsd: Number(r.sol_usd),
+  burnedRaw: BigInt(r.burned_raw as string),
+  treasuryUsd: Number(r.treasury_usd),
+});
+
+export async function latestSnapshot(q: Q, subjectId: string): Promise<PoolSnapshot | null> {
+  const r = (await q.query("SELECT * FROM pool_snapshots WHERE subject_id = $1 ORDER BY at DESC LIMIT 1", [subjectId])).rows[0];
+  return r ? snapRow(r) : null;
+}
+
+/** Snapshots since `since`, thinned to at most `max` rows (evenly spaced). */
+export async function snapshotsSince(q: Q, subjectId: string, since: Date, max = 600): Promise<PoolSnapshot[]> {
+  const rows = (
+    await q.query(
+      `WITH s AS (
+         SELECT *, row_number() OVER (ORDER BY at) AS rn, count(*) OVER () AS n
+         FROM pool_snapshots WHERE subject_id = $1 AND at >= $2)
+       SELECT * FROM s WHERE n <= $3 OR rn % ceil(n::numeric / $3) = 0 OR rn = n ORDER BY at`,
+      [subjectId, since, max],
+    )
+  ).rows;
+  return rows.map(snapRow);
+}
+
+export async function burnedTotal(q: Q, subjectId: string): Promise<bigint> {
+  const r = (
+    await q.query(
+      "SELECT COALESCE(SUM(tokens_out),0) AS t FROM buybacks WHERE subject_id = $1 AND status = 'confirmed'",
+      [subjectId],
+    )
+  ).rows[0];
+  return BigInt(r?.t ?? 0);
+}
+
+export async function liquidityTotals(q: Q, subjectId: string): Promise<{ lamports: bigint; adds: number }> {
+  const r = (
+    await q.query(
+      "SELECT COALESCE(SUM(lamports_in),0) AS l, count(*)::int AS n FROM liquidity_adds WHERE subject_id = $1 AND status = 'confirmed'",
+      [subjectId],
+    )
+  ).rows[0];
+  return { lamports: BigInt(r?.l ?? 0), adds: Number(r?.n ?? 0) };
 }

@@ -1,6 +1,7 @@
 import {
   evaluate,
   profitLock,
+  routeProfit,
   repo,
   riskConfig,
   usdToMicros,
@@ -8,7 +9,7 @@ import {
   type TradeIntent,
 } from "@polystocks/core";
 import { tradeBuyback } from "./buybacks.js";
-import { solUsd, usdToLamports, type EngineContext } from "./context.js";
+import { fundView, solUsd, usdToLamports, type EngineContext } from "./context.js";
 
 /**
  * Pull AI intents off the queue one at a time, run them through the risk
@@ -134,8 +135,15 @@ async function lockProfit(ctx: EngineContext, s: Subject, pnlUsd: number): Promi
   const lockedUsd = Number(profitLock(usdToMicros(pnlUsd), ctx.env.PROFIT_LOCK_BPS)) / 1e6;
   if (lockedUsd <= 0) return;
   const lamports = usdToLamports(lockedUsd, await solUsd(ctx));
-  const moved = await repo.frontProfitLock(ctx.db, s.id, lamports, lockedUsd);
-  await repo.audit(ctx.db, "engine", "profit_lock", s.id, { pnlUsd, lockedUsd, lamports, moved });
+  // Below the backing floor every lamport buys back; above it, part deepens the pool.
+  const view = s.cpmmPoolId ? await fundView(ctx, s.id).catch(() => null) : null;
+  const route = routeProfit(lamports, view?.priceUsd ?? 0, view?.backingUsd ?? 0, s.cpmmPoolId ? ctx.env.PROFIT_LIQUIDITY_BPS : 0);
+  const usdPer = lockedUsd / Number(lamports);
+  const toLiq = route.liquidity > 0n
+    ? await repo.frontProfitLock(ctx.db, s.id, route.liquidity, usdPer * Number(route.liquidity), "liquidity")
+    : 0n;
+  const moved = await repo.frontProfitLock(ctx.db, s.id, route.buyback, usdPer * Number(route.buyback));
+  await repo.audit(ctx.db, "engine", "profit_lock", s.id, { pnlUsd, lockedUsd, lamports, moved, toLiquidity: toLiq, view });
   if (moved > 0n) await tradeBuyback(ctx, s, moved);
 }
 

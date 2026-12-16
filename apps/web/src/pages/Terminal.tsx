@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { fetchBuybacks, fetchSubject, fetchTrades, type Buyback, type SubjectDetail, type Trade } from "../api";
 import Chart, { type ChartMode } from "../Chart";
+import FundTicket from "../FundTicket";
+import { FUND_ID, fetchFund, fetchFundChart, feeParts, prelaunchFund, type ChartPoint, type Fund } from "../lib/fund";
 import { SUPPLY, candles as makeCandles, holders as makeHolders, person, rng, stats as makeStats, swap, swaps as makeSwaps, type Swap } from "../demo";
 import { useSignals } from "../hooks";
 import {
@@ -44,6 +46,27 @@ export default function Terminal({ id }: { id: string }) {
   const [watched, toggleWatch] = useWatch(id);
   const p = person(id);
   const st = useMemo(() => makeStats(id), [id]);
+  const isFund = id === FUND_ID;
+  const [fund, setFund] = useState<Fund>(prelaunchFund());
+  const [points, setPoints] = useState<ChartPoint[]>([]);
+  useEffect(() => {
+    if (!isFund) return;
+    let alive = true;
+    const load = () => fetchFund(id).then((f) => alive && setFund(f.data));
+    load();
+    const t = setInterval(load, 15_000);
+    return () => { alive = false; clearInterval(t); };
+  }, [id, isFund]);
+  const fundLive = isFund && fund.status === "live";
+  const chartRange = range === "5m" || range === "15m" ? "1h" : range === "1H" || range === "4H" ? "1d" : range === "1D" ? "1w" : "1m";
+  useEffect(() => {
+    if (!fundLive) return;
+    let alive = true;
+    const load = () => fetchFundChart(id, chartRange).then((pts) => alive && setPoints(pts));
+    load();
+    const t = setInterval(load, 30_000);
+    return () => { alive = false; clearInterval(t); };
+  }, [id, fundLive, chartRange]);
 
   useEffect(() => {
     let live = true;
@@ -54,21 +77,36 @@ export default function Terminal({ id }: { id: string }) {
     return () => { live = false; };
   }, [id]);
 
-  const candles = useMemo(() => makeCandles(id, 240, RANGE_STEP[range]), [id, range]);
+  const preview = useMemo(() => {
+    const c = makeCandles(id, 240, RANGE_STEP[range]);
+    if (id !== FUND_ID) return c;
+    // Before launch, scale the illustration to the real starting price.
+    const k = ((fund.plannedSeedUsd ?? 500) / SUPPLY) / (c[c.length - 1]?.close || 1);
+    return c.map((x) => ({ ...x, open: x.open * k, high: x.high * k, low: x.low * k, close: x.close * k }));
+  }, [id, range, fund.plannedSeedUsd]);
+  const candles = useMemo(() => {
+    if (!fundLive || points.length < 2) return preview;
+    return points.map((q, i) => {
+      const o = i ? points[i - 1]!.price : q.price;
+      return { time: q.t, open: o, close: q.price, high: Math.max(o, q.price), low: Math.min(o, q.price), volume: 0 };
+    });
+  }, [fundLive, points, preview]);
+  const backingLine = useMemo(() => (fundLive ? points.filter((q) => q.backing > 0).map((q) => ({ time: q.t, value: q.backing })) : undefined), [fundLive, points]);
 
   // Preview tape until the price indexer ships.
   useEffect(() => {
+    if (fundLive) return;
     const r = rng(id + Date.now());
     const t = setInterval(() => {
       const isAi = r() < 0.22 && !p?.halted;
       const s = swap(id, r, Date.now(), isAi);
       setTape((x) => [{ ...s, fresh: true }, ...x.map((y) => ({ ...y, fresh: false }))].slice(0, 50));
       setLast((prev) => { setDir(s.price >= prev ? "up" : "down"); return s.price; });
-      tick.current?.(s.price);
+      if (id !== FUND_ID) tick.current?.(s.price);
       if (isAi) setBuybacks((b): Buyback[] => [{ id: Date.now(), kind: "drip" as const, sol: +s.sol.toFixed(2), tokensOut: null, priceImpactBps: 12, signature: null, at: new Date().toISOString() }, ...b].slice(0, 50));
     }, 2600);
     return () => clearInterval(t);
-  }, [id, p?.halted]);
+  }, [id, p?.halted, fundLive]);
 
   const markerTimes = useMemo(() => candles.filter((_, i) => i % 16 === 4).map((c) => c.time), [candles]);
   const tradeMarks = useMemo(() => {
@@ -89,7 +127,8 @@ export default function Terminal({ id }: { id: string }) {
 
   const name = subject?.name ?? sig.data?.person.name ?? p?.name ?? id;
   const ticker = subject?.ticker ?? sig.data?.person.ticker ?? p?.ticker ?? id.toUpperCase();
-  const change = p?.change ?? 0;
+  const startPx = (fund.plannedSeedUsd ?? 500) / SUPPLY;
+  const change = fundLive && points.length > 1 ? (points[points.length - 1]!.price / points[0]!.price - 1) * 100 : p?.change ?? 0;
   const tr = subject?.treasury;
   const halted = !!(tr?.haltedUntil && new Date(tr.haltedUntil) > new Date(now));
   const s = sig.data;
@@ -130,19 +169,19 @@ export default function Terminal({ id }: { id: string }) {
           </div>
           <div className="sym-chips">
             <span className="chip"><Icon name="check" size={12} />Official token</span>
-            <span className="chip">Solana · Raydium LaunchLab</span>
+            <span className="chip">{isFund ? "Solana · Raydium pool · LP locked" : "Coming soon"}</span>
             <span className={`chip ${halted ? "chip-warn" : "chip-up"}`}><span className="dot dot-live" />{halted ? "Trader paused" : "AI trader active"}</span>
           </div>
         </div>
         <span className="grow" />
         <div className="sym-px">
-          <div className={`num big ${dir === "up" ? "tick-up" : dir === "down" ? "tick-down" : ""}`} key={last}>{price(last)}</div>
-          <div className="num"><span className={change >= 0 ? "up" : "down"}>{pct(change)}</span> <span className="muted">24h</span></div>
+          <div className={`num big ${dir === "up" ? "tick-up" : dir === "down" ? "tick-down" : ""}`} key={last}>{price(fundLive && fund.price ? fund.price.usd : isFund ? startPx : last)}</div>
+          <div className="num">{isFund && !fundLive ? <span className="muted">Launch price</span> : <><span className={change >= 0 ? "up" : "down"}>{pct(change)}</span> <span className="muted">{fundLive ? chartRange : "24h"}</span></>}</div>
         </div>
       </header>
 
       <div className="statstrip" role="list">
-        {([
+        {(isFund ? fundStats(fund, countdown) : ([
           ["Market cap", compactUsd(st.mcap)],
           ["24h volume", compactUsd(st.vol24)],
           ["Liquidity", compactUsd(st.liquidity)],
@@ -151,10 +190,10 @@ export default function Terminal({ id }: { id: string }) {
           ["Bought back 24h", p ? sol(p.bought) : "—"],
           ["Burned", `${((st.burned / SUPPLY) * 100).toFixed(2)}%`],
           ["Next buyback", `${countdown}s`],
-        ] as const).map(([k, v]) => (
+        ] as [string, string][])).map(([k, v]) => (
           <div key={k} className="st" role="listitem"><div className="k">{k}</div><div className="v num">{v}</div></div>
         ))}
-        <DemoNote demo={demo}>Preview</DemoNote>
+        {!fundLive && <DemoNote demo>{isFund ? "Planned" : "Preview"}</DemoNote>}
       </div>
 
       <div className="tv-grid">
@@ -173,11 +212,12 @@ export default function Terminal({ id }: { id: string }) {
               <span className="grow" />
               {prices.slice(0, 3).map(([c, v]) => <span key={c} className="ref hide-sm">{c} <b className="num">{v < 1 ? v.toFixed(4) : v.toLocaleString("en-US", { maximumFractionDigits: 2 })}</b></span>)}
             </div>
-            <Chart candles={candles} buybacks={markerTimes} trades={tradeMarks} showMarkers={overlay} mode={mode} onReady={onReady} />
+            <Chart candles={candles} buybacks={fundLive ? [] : markerTimes} trades={fundLive ? [] : tradeMarks} showMarkers={overlay} mode={fundLive && mode === "candles" ? "area" : mode} onReady={onReady} overlay={backingLine} />
             <div className="chart-foot">
               <span><i className="lg lg-long" />Long</span><span><i className="lg lg-short" />Short</span><span><i className="lg lg-bb" />Buyback</span>
               <span className="grow" />
-              <span className="muted">Preview prices until the indexer is live · hover for OHLC</span>
+              {isFund && <span><i className="lg lg-backing" />Backing per token</span>}
+              <span className="muted">{fundLive ? "Live from the pool · updates every 30s" : "Preview prices until launch · hover for OHLC"}</span>
             </div>
           </section>
 
@@ -188,7 +228,7 @@ export default function Terminal({ id }: { id: string }) {
               ))}
             </div>
             <div className="tabpanel" role="tabpanel">
-              {tab === "overview" && <Overview id={id} name={name} ticker={ticker} subject={subject ?? null} halted={halted} demo={demo} xHandle={s?.person.xHandle ?? null} />}
+              {tab === "overview" && <Overview id={id} name={name} ticker={ticker} subject={subject ?? null} halted={halted} demo={demo} xHandle={s?.person.xHandle ?? null} fund={isFund ? fund : null} />}
               {tab === "ai" && <AiLog trades={trades} now={now} demo={demo} first={first!} />}
               {tab === "news" && <NewsList s={s} loading={sig.loading} now={now} />}
               {tab === "odds" && <OddsList s={s} loading={sig.loading} />}
@@ -201,7 +241,7 @@ export default function Terminal({ id }: { id: string }) {
         </div>
 
         <aside className="tv-side">
-          <TradePanel ticker={ticker} name={name} last={last} curve={st.curve} />
+          {isFund ? <FundTicket fund={fund} /> : <ComingSoon name={name} ticker={ticker} />}
 
           <section className="pcard pad">
             <div className="ph"><h3>News sentiment</h3><span className="muted sm">{s ? `${s.news.length} headlines · 48h` : "Loading…"}</span></div>
@@ -275,16 +315,18 @@ function Alloc({ tr }: { tr: SubjectDetail["treasury"] }) {
   );
 }
 
-function Overview({ id, name, ticker, subject, halted, demo, xHandle }: { id: string; name: string; ticker: string; subject: SubjectDetail | null; halted: boolean; demo: boolean; xHandle: string | null }) {
+function Overview({ id, name, ticker, subject, halted, demo, xHandle, fund }: { id: string; name: string; ticker: string; subject: SubjectDetail | null; halted: boolean; demo: boolean; xHandle: string | null; fund: Fund | null }) {
   const p = person(id);
   const st = makeStats(id);
   const fees = subject?.feesLifetimeSol;
+  const fp = feeParts(fund?.mechanics ?? prelaunchFund().mechanics);
+  const fl = fund?.status === "live";
   return (
     <div className="ov">
       <div className="ov-about">
         <h4>About</h4>
         <p>{p?.bio ?? `${name}'s official attention token.`}</p>
-        <p className="muted">${ticker} is the only official token for {name}. Every trade pays a fee; 80% of it funds a treasury that trades {name.split(" ")[0]}'s news on Hyperliquid and spends its profits buying ${ticker} back and burning it.</p>
+        <p className="muted">${ticker} is the only official token for {name}. Every buy and sell pays {fp.total}% in SOL: {fp.treasury}% funds a treasury that trades {name.split(" ")[0]}'s news on Hyperliquid, {fp.pool}% is added to the pool and locked, {fp.platform}% goes to the platform and {fp.raydium}% to Raydium. Treasury profits buy ${ticker} back and burn it.</p>
         <div className="ov-links">
           {xHandle && <a className="chip" href={`https://x.com/${xHandle}`} target="_blank" rel="noreferrer"><Icon name="xlogo" size={12} />@{xHandle}</a>}
           {p?.markets.map((m) => <span key={m} className="chip">Trades {m}-PERP</span>)}
@@ -295,22 +337,28 @@ function Overview({ id, name, ticker, subject, halted, demo, xHandle }: { id: st
       <div className="ov-grid">
         <div className="kvcard">
           <h4>Token</h4>
-          {([
+          {(fund ? [
+            ["Supply", compact(fund.supply ?? SUPPLY)],
+            ["Burned so far", fl && fund.burned != null ? `${compact(fund.burned)} (${((fund.burned / (fund.supply ?? SUPPLY)) * 100).toFixed(2)}%)` : "0 (starts at launch)"],
+            ["Team tokens", "None. 100% went into the pool"],
+            ["Mint / freeze authority", "Revoked at launch"],
+            ["Mint", fund.mint ? `${fund.mint.slice(0, 4)}…${fund.mint.slice(-4)}` : "At launch"],
+          ] : [
             ["Supply", compact(SUPPLY)],
             ["Burned so far", `${compact(st.burned)} (${((st.burned / SUPPLY) * 100).toFixed(2)}%)`],
             ["24h trades", `${st.txns.toLocaleString()} (${Math.round((st.buys / st.txns) * 100)}% buys)`],
-            ["Curve progress", `${Math.round(st.curve * 100)}%${st.curve >= 1 ? " · graduated" : ""}`],
+            ["Status", "Coming soon"],
             ["Mint", subject?.mint ? `${subject.mint.slice(0, 4)}…${subject.mint.slice(-4)}` : "At launch"],
-          ] as const).map(([k, v]) => <div key={k} className="kv"><span>{k}</span><span className="num">{v}</span></div>)}
+          ]).map(([k, v]) => <div key={k} className="kv"><span>{k}</span><span className="num">{v}</span></div>)}
         </div>
         <div className="kvcard">
           <h4>Fees {demo && <DemoNote demo>Preview</DemoNote>}</h4>
           {([
-            ["Fee per trade", "1.5% + 0.25% Raydium"],
-            ["To the treasury", "80%"],
-            ["To the platform", "20%"],
-            ["Lifetime fees", fees ? sol(fees.total) : "—"],
-            ["Lifetime to treasury", fees ? sol(fees.aiTreasury) : "—"],
+            ["Fee per trade", `${fp.total}% on buys and sells, in SOL`],
+            ["Treasury / pool / platform", `${fp.treasury}% / ${fp.pool}% / ${fp.platform}%`],
+            ["Raydium", `${fp.raydium}%`],
+            ["Lifetime fees", fund?.feesLifetimeSol ? sol(fund.feesLifetimeSol.total) : fees ? sol(fees.total) : "—"],
+            ["Added to the pool", fund?.liquidityAdded ? sol(fund.liquidityAdded.sol) : "—"],
           ] as const).map(([k, v]) => <div key={k} className="kv"><span>{k}</span><span className="num">{v}</span></div>)}
         </div>
         <div className="kvcard">
@@ -326,7 +374,7 @@ function Overview({ id, name, ticker, subject, halted, demo, xHandle }: { id: st
       </div>
 
       <div className="flowline" aria-label="How fees flow">
-        {["You trade $" + ticker, "1.5% fee", "80% → treasury", "AI trades the news", "Profit buys $" + ticker, "Burned"].map((t, i) => (
+        {["You trade $" + ticker, `${fp.total}% fee in SOL`, `${fp.treasury}% → treasury`, `${fp.pool}% → pool, locked`, "AI trades the news", "Profit buys $" + ticker, "Burned"].map((t, i) => (
           <span key={t} className="fl" style={{ animationDelay: `${i * 0.08}s` }}>{t}</span>
         ))}
       </div>
@@ -563,58 +611,41 @@ function Holders({ id, ticker }: { id: string; ticker: string }) {
   );
 }
 
-/* ---------------- trade panel ---------------- */
+/* ---------------- side panels ---------------- */
 
-function TradePanel({ ticker, name, last, curve }: { ticker: string; name: string; last: number; curve: number }) {
-  const [side, setSide] = useState<"buy" | "sell">("buy");
-  const [amt, setAmt] = useState("1");
-  const [slip, setSlip] = useState(1);
-  const fee = 0.0175;
-  const n = Math.max(0, parseFloat(amt) || 0);
-  const buy = side === "buy";
-  const usdIn = buy ? n * SOL_USD : n * last;
-  const impact = Math.min(9.9, (usdIn / 60_000) * 100);
-  const receive = buy ? `${compact((usdIn * (1 - fee)) / last)} ${ticker}` : sol((usdIn * (1 - fee)) / SOL_USD);
-  const toTreasury = usdIn * 0.015 * 0.8;
+function fundStats(f: Fund, countdown: number): [string, string][] {
+  const fp = feeParts(f.mechanics);
+  if (f.status !== "live") {
+    return [
+      ["Starting pool", `$${f.plannedSeedUsd ?? 500}, locked`],
+      ["Start price", price((f.plannedSeedUsd ?? 500) / SUPPLY)],
+      ["Supply", "1B, all in pool"],
+      ["Fee per trade", `${fp.total}% in SOL`],
+      ["To treasury", `${fp.treasury}%`],
+      ["To pool", `${fp.pool}%`],
+      ["Buybacks", `${f.mechanics.drip.minSec}–${f.mechanics.drip.maxSec}s`],
+    ];
+  }
+  return [
+    ["Market cap", f.marketCapUsd != null ? compactUsd(f.marketCapUsd) : "—"],
+    ["Backing / token", f.backing ? price(f.backing.perTokenUsd) : "—"],
+    ["Pool liquidity", f.pool ? compactUsd(f.pool.liquidityUsd) : "—"],
+    ["Treasury", f.treasury ? compactUsd(f.treasury.equityUsd) : "—"],
+    ["Bought back 24h", f.buybacks24h ? sol(f.buybacks24h.sol) : "—"],
+    ["Burned", f.burned != null && f.supply ? `${((f.burned / f.supply) * 100).toFixed(2)}%` : "—"],
+    ["Added to pool", f.liquidityAdded ? sol(f.liquidityAdded.sol) : "—"],
+    ["Next buyback", `${countdown}s`],
+  ];
+}
+
+function ComingSoon({ name, ticker }: { name: string; ticker: string }) {
   return (
-    <section className="pcard order" aria-label={`Trade ${ticker}`}>
-      <div className={`bs ${side}`} role="tablist" aria-label="Side">
-        <button role="tab" aria-selected={buy} onClick={() => { setSide("buy"); setAmt("1"); }}>Buy</button>
-        <button role="tab" aria-selected={!buy} onClick={() => { setSide("sell"); setAmt("25000"); }}>Sell</button>
-        <span className="bs-ind" />
-      </div>
-      <div className="ph" style={{ marginTop: 16 }}>
-        <label htmlFor="amt" className="muted sm">{buy ? "You pay" : "You sell"}</label>
-        <span className="muted sm">Balance —</span>
-      </div>
-      <div className="field">
-        <input id="amt" inputMode="decimal" value={amt} onChange={(e) => setAmt(e.target.value.replace(/[^0-9.]/g, ""))} />
-        <span className="unit">{buy ? "SOL" : ticker}</span>
-      </div>
-      <div className="muted sm num" style={{ marginTop: 6 }}>≈ {usd(usdIn, 2)}</div>
-      <div className="quick">
-        {(buy ? ["0.1", "0.5", "1", "5"] : ["10000", "25000", "50000", "100000"]).map((q) => (
-          <button key={q} type="button" aria-pressed={amt === q} onClick={() => setAmt(q)}>{buy ? `${q} SOL` : compact(Number(q))}</button>
-        ))}
-      </div>
-      <div className="sumbox">
-        <div className="kv"><span>You receive (est.)</span><span className="num" style={{ color: "var(--text)", fontWeight: 600 }}>{receive}</span></div>
-        <div className="kv"><span>Price</span><span className="num">{price(last)}</span></div>
-        <div className="kv"><span>Price impact</span><span className={`num ${impact > 3 ? "down" : ""}`}>{impact.toFixed(2)}%</span></div>
-        <div className="kv"><span>Fee (1.5% + 0.25% Raydium)</span><span className="num">{usd(usdIn * fee, 2)}</span></div>
-        <div className="kv"><span>Funds {name.split(" ")[0]}'s treasury</span><span className="num up">+{usd(toTreasury, 2)}</span></div>
-        <div className="kv"><span>Max slippage</span>
-          <span className="slip">{[0.5, 1, 2].map((v) => <button key={v} type="button" aria-pressed={slip === v} onClick={() => setSlip(v)}>{v}%</button>)}</span>
-        </div>
-      </div>
-      <button type="button" className={`btn ${buy ? "btn-up" : "btn-down"}`} style={{ width: "100%", marginTop: 14, height: 50 }}>
-        Connect wallet to {buy ? "buy" : "sell"} ${ticker}
-      </button>
-      <div className="curve">
-        <div className="ph"><span className="muted sm">Bonding curve</span><span className="num sm">{Math.min(100, Math.round(curve * 100))}%</span></div>
-        <div className="cd-bar"><span style={{ width: `${Math.min(100, curve * 100)}%` }} /></div>
-        <div className="muted sm" style={{ marginTop: 6 }}>{curve >= 1 ? "Graduated to a Raydium pool." : "At 100% it moves to a full Raydium pool. Fees keep flowing to the treasury."}</div>
-      </div>
+    <section className="pcard order soon-card" aria-label={`$${ticker} coming soon`}>
+      <span className="soon">Coming soon</span>
+      <h3 style={{ margin: "12px 0 6px" }}>${ticker} isn't live yet</h3>
+      <p className="muted sm" style={{ margin: 0 }}>We're launching one fund at a time, starting with $ELON. {name.split(" ")[0]}'s fund will use the same mechanics: a locked Raydium pool, a 2% fee in SOL and a treasury that trades the news.</p>
+      <a className="btn btn-blue" href={href.terminal(FUND_ID)} style={{ width: "100%", marginTop: 16 }}>Go to $ELON</a>
+      <a className="btn btn-sm" href={href.docs("how-it-works")} style={{ width: "100%", marginTop: 8 }}>How the funds work</a>
     </section>
   );
 }

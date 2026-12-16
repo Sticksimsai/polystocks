@@ -4,13 +4,15 @@ import {
   chunkBuyback,
   dripConfig,
   dripSize,
+  floorConfig,
+  floorMultiplier,
   impactTooHigh,
   nextDripDelayMs,
   repo,
   type BuybackKind,
   type Subject,
 } from "@polystocks/core";
-import type { EngineContext } from "./context.js";
+import { fundView, type EngineContext } from "./context.js";
 
 /**
  * Spend `lamports` from a subject's buyback buffer on its token.
@@ -18,6 +20,10 @@ import type { EngineContext } from "./context.js";
  * so two loops can never spend the same SOL.
  */
 export async function executeBuy(ctx: EngineContext, subject: Subject, lamports: bigint, kind: BuybackKind): Promise<void> {
+  return ctx.walletLock.run(() => executeBuyLocked(ctx, subject, lamports, kind));
+}
+
+async function executeBuyLocked(ctx: EngineContext, subject: Subject, lamports: bigint, kind: BuybackKind): Promise<void> {
   const cfg = dripConfig(ctx.env);
   if (ctx.env.KILL_SWITCH) return;
   if (!subject.mint) return;
@@ -34,7 +40,7 @@ export async function executeBuy(ctx: EngineContext, subject: Subject, lamports:
   try {
     const graduated = subject.status === "graduated" && subject.cpmmPoolId;
     const quote = graduated
-      ? (await ctx.launchlab.quoteCpmmBuy(subject.cpmmPoolId!, lamports, cfg.slippageBps)).quote
+      ? await ctx.pool.quoteBuy(subject.cpmmPoolId!, lamports, cfg.slippageBps)
       : await ctx.launchlab.quoteCurveBuy(new PublicKey(subject.launchPoolId!), lamports);
 
     if (impactTooHigh(quote.priceImpactBps, cfg)) {
@@ -43,7 +49,7 @@ export async function executeBuy(ctx: EngineContext, subject: Subject, lamports:
     }
 
     const signature = graduated
-      ? await ctx.launchlab.buyOnCpmm(subject.cpmmPoolId!, lamports, cfg.slippageBps)
+      ? (await ctx.pool.buy(subject.cpmmPoolId!, lamports, cfg.slippageBps)).signature
       : await ctx.launchlab.buyOnCurve(new PublicKey(subject.mint), lamports, cfg.slippageBps);
 
     await repo.recordBuyback(ctx.db, {
@@ -88,7 +94,17 @@ export class DripScheduler {
         this.busy.add(s.id);
         try {
           const { buybackBufferLamports } = await repo.getBalances(this.ctx.db, s.id);
-          const size = dripSize(buybackBufferLamports, cfg);
+          let size = dripSize(buybackBufferLamports, cfg);
+          // Backing floor: buy harder the further the price is below backing.
+          const view = size > 0n ? await fundView(this.ctx, s.id).catch(() => null) : null;
+          if (view) {
+            const m = floorMultiplier(view.priceUsd, view.backingUsd, floorConfig(this.ctx.env));
+            if (m > 1) {
+              size = BigInt(Math.floor(Number(size) * m));
+              if (size > cfg.maxBuyLamports) size = cfg.maxBuyLamports;
+              if (size > buybackBufferLamports) size = buybackBufferLamports;
+            }
+          }
           if (size > 0n) await executeBuy(this.ctx, s, size, "drip");
         } finally {
           this.nextAt.set(s.id, Date.now() + nextDripDelayMs(cfg));
@@ -100,7 +116,7 @@ export class DripScheduler {
 }
 
 /** Burn every token of this subject held by the engine wallet (buy-and-burn). */
-async function burnHeld(ctx: EngineContext, subject: Subject): Promise<void> {
+export async function burnHeld(ctx: EngineContext, subject: Subject): Promise<void> {
   try {
     const mint = new PublicKey(subject.mint!);
     const ata = getAssociatedTokenAddressSync(mint, ctx.owner.publicKey);
