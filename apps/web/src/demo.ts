@@ -231,10 +231,16 @@ export function holders(id: string): Holder[] {
   const r = rng(id + "holders");
   const s = stats(id);
   const out: Holder[] = [
-    { addr: "Pool", pct: 0.21 + r() * 0.05, label: "LaunchLab pool" },
+    { addr: "Pool", pct: 0.21 + r() * 0.05, label: "Raydium pool (locked)" },
     { addr: "Burned", pct: s.burned / SUPPLY, label: "Bought back & burned" },
   ];
   let left = 0.14;
   for (let i = 0; i < 10; i++) { const v = left * (0.18 + r() * 0.2); left -= v; out.push({ addr: fakeAddr(r) + "…" + fakeAddr(r).slice(0, 4), pct: v }); }
   return out;
+}
+
+/** Preview backing per token (treasury ÷ tokens left). Replaced by GET /v1/fund/:id once a fund is live. */
+export function demoBacking(id: string, price: number): number {
+  const r = rng(id + "backing");
+  return price * (0.72 + r() * 0.38);
 }

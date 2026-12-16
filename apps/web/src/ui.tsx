@@ -4,7 +4,7 @@ import { avatarStyle, initials } from "./demo";
 
 // ---------------- routing (hash based: works on any static host) ----------------
 
-export type Route = { page: "home"; anchor?: string } | { page: "terminal"; id: string } | { page: "leaderboard" } | { page: "brand" } | { page: "markets" } | { page: "docs"; slug: string; anchor?: string };
+export type Route = { page: "home"; anchor?: string } | { page: "terminal"; id: string } | { page: "leaderboard" } | { page: "brand" } | { page: "markets" } | { page: "buybacks" } | { page: "docs"; slug: string; anchor?: string };
 
 function parse(hash: string): Route {
   const h = hash.replace(/^#\/?/, "");
@@ -12,6 +12,7 @@ function parse(hash: string): Route {
   if (h === "leaderboard") return { page: "leaderboard" };
   if (h === "brand") return { page: "brand" };
   if (h === "markets") return { page: "markets" };
+  if (h === "buybacks") return { page: "buybacks" };
   if (h === "docs" || h.startsWith("docs/")) {
     const [slug, anchor] = h.slice(5).split("#");
     return { page: "docs", slug: slug || "introduction", anchor };
@@ -45,6 +46,7 @@ export const href = {
   leaderboard: "#/leaderboard",
   brand: "#/brand",
   markets: "#/markets",
+  buybacks: "#/buybacks",
   docs: (slug = "introduction") => `#/docs/${slug}`,
 };
 
@@ -207,6 +209,7 @@ export function TopBar({ route }: { route: Route }) {
         <nav className="nav" aria-label="Main">
           <a style={{ ["--d" as string]: ".05s" }} href={href.markets} aria-current={route.page === "markets" || route.page === "terminal" ? "page" : undefined}>Markets</a>
           <a style={{ ["--d" as string]: ".1s" }} href={href.section("wire")}>Live wire</a>
+          <a style={{ ["--d" as string]: ".12s" }} href={href.buybacks} aria-current={route.page === "buybacks" ? "page" : undefined}>Buybacks</a>
           <a style={{ ["--d" as string]: ".15s" }} href={href.leaderboard} aria-current={route.page === "leaderboard" ? "page" : undefined}>Leaderboard</a>
           <a style={{ ["--d" as string]: ".2s" }} href={href.docs()} aria-current={route.page === "docs" ? "page" : undefined}>Docs</a>
           <a style={{ ["--d" as string]: ".25s" }} href={href.brand} aria-current={route.page === "brand" ? "page" : undefined}>Brand</a>
@@ -288,7 +291,7 @@ export function FeedItem({ e, now }: { e: FeedEvent; now: number }) {
 
 export function Footer() {
   const cols: [string, [string, string][]][] = [
-    ["Product", [["Markets", href.markets], ["Live wire", href.section("wire")], ["Leaderboard", href.leaderboard], ["How it works", href.section("how")]]],
+    ["Product", [["Markets", href.markets], ["Buybacks", href.buybacks], ["Live wire", href.section("wire")], ["Leaderboard", href.leaderboard], ["How it works", href.section("how")]]],
     ["Learn", [["Introduction", href.docs("introduction")], ["Fees", href.docs("fees")], ["The AI trader", href.docs("ai-trader")], ["Risk limits", href.docs("risk")], ["Buybacks & burns", href.docs("buybacks")]]],
     ["Build", [["API reference", href.docs("api")], ["Data models", href.docs("data-models")], ["Architecture", href.docs("architecture")], ["GitHub", "https://github.com/Sticksimsai/polystocks"]]],
     ["More", [["FAQ", href.docs("faq")], ["Risks", href.docs("risks")], ["Brand", href.brand]]],

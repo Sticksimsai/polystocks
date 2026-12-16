@@ -102,7 +102,7 @@ export default function LiveLoop({ rows, wire }: { rows: SubjectRow[]; wire: Wir
         }
         case "long": return { id, kind, idx, above, eyebrow: "Hyperliquid", title: `Long ${perp}-PERP · 3x`, tag: { text: "LONG", tone: "up" } };
         case "short": return { id, kind, idx, above, eyebrow: "Hyperliquid", title: `Short ${perp}-PERP · hedge`, tag: { text: "SHORT", tone: "down" } };
-        case "fees": return { id, kind, idx, above, eyebrow: "Trading fees", title: "80% routed to the treasury", tag: { text: "+0.8 SOL", tone: "flat" } };
+        case "fees": return { id, kind, idx, above, eyebrow: "Trading fees", title: "60% of fees to the treasury", tag: { text: "+0.8 SOL", tone: "flat" } };
         case "profit": return { id, kind, idx, above, eyebrow: "Position closed", title: `${perp}-PERP profit locked`, tag: { text: "+$2,410", tone: "up" } };
         case "buyback": return { id, kind, idx, above, eyebrow: "Buyback", title: `4.8 SOL of $${cur.ticker} bought`, tag: { text: "BURNED", tone: "up" } };
       }

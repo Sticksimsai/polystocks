@@ -1,4 +1,7 @@
 import { useMemo, useState } from "react";
+import Chart from "./Chart";
+import { openStory } from "./Story";
+import { demoBacking, rng } from "./demo";
 import type { SubjectRow, Wire } from "./api";
 import { CATEGORIES, candles, person, stats, type Category } from "./demo";
 import { Avatar, DemoNote, Icon, Sparkline, compactUsd, href, pct, price, sol, odds } from "./ui";
@@ -9,7 +12,8 @@ const SORTS: [Sort, string][] = [["trending", "Trending"], ["volume", "24h volum
 
 const watchlist = (): string[] => { try { return JSON.parse(localStorage.getItem("ps-watch") ?? "[]"); } catch { return []; } };
 
-export default function Markets({ rows, wire, demo, title = true, limit }: { rows: SubjectRow[]; wire: Wire | null; demo: boolean; title?: boolean; limit?: number }) {
+export default function Markets({ rows, wire, demo, title = true, limit, featured = false }: { rows: SubjectRow[]; wire: Wire | null; demo: boolean; title?: boolean; limit?: number; featured?: boolean }) {
+  const [pick, setPick] = useState<string | null>(null);
   const [filter, setFilter] = useState<Filter>("all");
   const [sort, setSort] = useState<Sort>("trending");
   const [view, setView] = useState<"grid" | "list">("grid");
@@ -84,11 +88,17 @@ export default function Markets({ rows, wire, demo, title = true, limit }: { row
 
       {!list.length && <div className="pcard empty">{filter === "watch" ? "Your watchlist is empty. Tap the star on any token page to add it." : "Nothing matches that filter."}</div>}
 
-      {view === "grid" ? (
-        <div className="mk-grid">
-          {list.map((r, i) => <MarketCard key={r.id} r={r} wire={wire} i={i} />)}
-        </div>
-      ) : list.length > 0 && (
+      {view === "grid" ? (() => {
+        const main = featured ? list.find((r) => r.id === pick) ?? list[0] : undefined;
+        const rest = main ? list.filter((r) => r !== main) : list;
+        return <>
+          {main && <Featured rows={list} main={main} onPick={setPick} wire={wire} />}
+          {main && rest.length > 0 && <div className="mk-sub"><h3>More markets</h3><span className="muted sm">{rest.length} tokens</span></div>}
+          <div className="mk-grid">
+            {rest.map((r, i) => <MarketCard key={r.id} r={r} wire={wire} i={i} />)}
+          </div>
+        </>;
+      })() : list.length > 0 && (
         <div className="pcard">
           <div className="tbl-wrap">
             <table className="tbl" style={{ minWidth: 980 }}>
@@ -151,13 +161,13 @@ function MarketCard({ r, wire, i }: { r: SubjectRow; wire: Wire | null; i: numbe
 
       <div className="mk-sig">
         {news ? (
-          <a href={news.url} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()} className="mk-line">
+          <a href={news.url} target="_blank" rel="noreferrer" onClick={(e) => { e.stopPropagation(); if (e.metaKey || e.ctrlKey) return; e.preventDefault(); openStory({ kind: "news", item: news, who: news.person, more: wire?.news }); }} className="mk-line">
             <span className={`cp ${news.call ?? "watch"}`}>{news.call === "call" ? "CALL" : news.call === "put" ? "PUT" : "WATCH"}</span>
             <span className="clamp1">{news.title}</span>
           </a>
         ) : <span className="skel" style={{ height: 12, width: "80%" }} />}
         {pm && (
-          <a href={pm.url} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()} className="mk-line">
+          <a href={pm.url} target="_blank" rel="noreferrer" onClick={(e) => { e.stopPropagation(); if (e.metaKey || e.ctrlKey) return; e.preventDefault(); openStory({ kind: "market", item: pm, who: pm.person, more: wire?.markets }); }} className="mk-line">
             <span className="pmtag">PM</span>
             <span className="clamp1">{pm.question}</span>
             <b className="num">{odds(pm.outcomes[0]?.prob ?? 0)}%</b>
@@ -176,5 +186,100 @@ function MarketCard({ r, wire, i }: { r: SubjectRow; wire: Wire | null; i: numbe
         <a className="b-sell" href={href.terminal(r.id)} onClick={(e) => e.stopPropagation()}>Sell</a>
       </div>
     </article>
+  );
+}
+
+const RANGES = { "1D": [96, 900], "1W": [168, 3600], "1M": [180, 4 * 3600], "3M": [180, 12 * 3600] } as const;
+type R = keyof typeof RANGES;
+
+/** The headline market: a large chart with every treasury and news marker, plus the key numbers beside it. */
+function Featured({ rows, main, onPick, wire }: { rows: SubjectRow[]; main: SubjectRow; onPick: (id: string) => void; wire: Wire | null }) {
+  const [range, setRange] = useState<R>("1W");
+  const p = person(main.id);
+  const s = stats(main.id);
+  const ks = useMemo(() => candles(main.id, RANGES[range][0], RANGES[range][1]), [main.id, range]);
+  const marks = useMemo(() => {
+    const r = rng(main.id + range + "feat");
+    const bb = ks.filter((_, i) => i % 14 === 5).map((c) => c.time);
+    const trades = ks.filter((_, i) => i > 12 && r() < 0.045).map((c, i) => ({ time: c.time, side: i % 4 === 3 ? "close" : r() > 0.4 ? "long" : "short" }));
+    const demoCalls = ks.filter((_, i) => i > 8 && i < ks.length - 20 && r() < 0.035).map((c) => ({ time: c.time, call: (r() > 0.4 ? "call" : "put") as "call" | "put" }));
+    const real = (wire?.news ?? []).filter((n) => n.person.id === main.id).map((n) => ({ time: Math.floor(new Date(n.publishedAt).getTime() / 1000), call: n.call }));
+    return { bb, trades, calls: [...demoCalls, ...real] };
+  }, [ks, main.id, range, wire]);
+  const last = ks[ks.length - 1]?.close ?? p?.price ?? 0;
+  const first = ks[0]?.open ?? last;
+  const chg = ((last - first) / first) * 100;
+  const backing = demoBacking(main.id, p?.price ?? last);
+  const news = wire?.news.filter((x) => x.person.id === main.id) ?? [];
+  const pms = wire?.markets.filter((x) => x.person.id === main.id) ?? [];
+  const n0 = news[0], pm = pms[0];
+  const up = chg >= 0;
+
+  return (
+    <div className="mkf-wrap">
+      <div className="mkf-tabs" role="tablist" aria-label="Featured market">
+        {rows.slice(0, 8).map((r) => (
+          <button key={r.id} role="tab" aria-selected={r.id === main.id} onClick={() => onPick(r.id)}>
+            <Avatar id={r.id} name={r.name} size={22} /><b>${r.ticker}</b><span className={`num ${r.dayChangePct >= 0 ? "up" : "down"}`}>{pct(r.dayChangePct)}</span>
+          </button>
+        ))}
+      </div>
+      <div className="mkf" key={main.id}>
+        <div className="mkf-main">
+          <div className="mkf-h">
+            <Avatar id={main.id} name={main.name} size={52} />
+            <div className="mkf-id">
+              <div className="mkf-badges"><span className="kicker-chip"><span className="dot" />Featured market</span><span className="muted sm">{p?.category}</span></div>
+              <a href={href.terminal(main.id)} className="mkf-name">{main.name} <span className="muted">${main.ticker}</span></a>
+            </div>
+            <div className="mkf-px">
+              <span className="num">{price(last)}</span>
+              <span className={`chg ${up ? "up" : "down"}`}>{pct(chg)} <small>{range}</small></span>
+            </div>
+          </div>
+          <div className="mkf-tools">
+            <div className="tf" role="tablist" aria-label="Timeframe">
+              {(Object.keys(RANGES) as R[]).map((k) => <button key={k} role="tab" aria-selected={range === k} onClick={() => setRange(k)}>{k}</button>)}
+            </div>
+            <span className="muted sm">Treasury trades, news calls and buybacks on one chart. Click the key to filter.</span>
+          </div>
+          <Chart candles={ks} buybacks={marks.bb} trades={marks.trades} calls={marks.calls} floor={backing} showMarkers mode="area" />
+        </div>
+
+        <aside className="mkf-side">
+          <div className="mkf-stats">
+            <div><span>Market cap</span><b className="num">{compactUsd(s.mcap)}</b></div>
+            <div><span>24h volume</span><b className="num">{compactUsd(s.vol24)}</b></div>
+            <div><span>Treasury</span><b className="num">{compactUsd(main.equityUsd)}</b></div>
+            <div><span>Backing / token</span><b className="num">{price(backing)}</b></div>
+            <div><span>Bought back 24h</span><b className="num">{sol(main.boughtBack24hSol)}</b></div>
+            <div><span>Holders</span><b className="num">{s.holders.toLocaleString()}</b></div>
+          </div>
+          <div className="mkf-floor">
+            <div className="mkf-floor-h"><span>Price vs backing</span><b className={`num ${last >= backing ? "up" : "down"}`}>{last >= backing ? "+" : ""}{Math.round((last / backing - 1) * 100)}%</b></div>
+            <div className="mkf-floor-bar"><i style={{ width: `${Math.min(100, (backing / last) * 100)}%` }} /><em style={{ left: `${Math.min(100, (backing / last) * 100)}%` }} /></div>
+            <div className="muted sm">{last >= backing ? "Below the floor, buybacks speed up to 3×." : "Under the floor: buybacks are running faster."}</div>
+          </div>
+          {n0 && (
+            <button type="button" className="mkf-sig" onClick={() => openStory({ kind: "news", item: n0, who: n0.person, more: news })}>
+              <span className={`cp ${n0.call ?? "watch"}`}>{n0.call === "call" ? "CALL" : n0.call === "put" ? "PUT" : "WATCH"}</span>
+              <span className="clamp2">{n0.title}</span>
+            </button>
+          )}
+          {pm && (
+            <button type="button" className="mkf-sig" onClick={() => openStory({ kind: "market", item: pm, who: pm.person, more: pms })}>
+              <span className="pmtag">PM</span>
+              <span className="clamp2">{pm.question}</span>
+              <b className="num">{odds(pm.outcomes[0]?.prob ?? 0)}%</b>
+            </button>
+          )}
+          <div className="mkf-act">
+            <a className="b-buy" href={href.terminal(main.id)}>Buy ${main.ticker}</a>
+            <a className="b-sell" href={href.terminal(main.id)}>Sell</a>
+          </div>
+          <a className="mkf-open" href={href.terminal(main.id)}>Open full terminal <Icon name="right" size={14} /></a>
+        </aside>
+      </div>
+    </div>
   );
 }

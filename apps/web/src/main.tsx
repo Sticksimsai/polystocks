@@ -9,6 +9,7 @@ import MarketsPage from "./pages/MarketsPage";
 import Docs from "./pages/Docs";
 
 import Intro from "./Intro";
+import Buybacks from "./pages/Buybacks";
 import { StoryModal } from "./Story";
 import { Footer, TopBar, useRoute } from "./ui";
 import "./styles.css";
@@ -19,7 +20,7 @@ function App() {
   useEffect(() => {
     document.title = route.page === "terminal"
       ? `$${route.id.toUpperCase()} · Popstocks`
-      : route.page === "leaderboard" ? "Leaderboard · Popstocks" : route.page === "brand" ? "Brand · Popstocks" : route.page === "markets" ? "Markets · Popstocks" : route.page === "docs" ? "Docs · Popstocks" : "Popstocks: trade the people moving the markets";
+      : route.page === "leaderboard" ? "Leaderboard · Popstocks" : route.page === "brand" ? "Brand · Popstocks" : route.page === "markets" ? "Markets · Popstocks" : route.page === "buybacks" ? "Buybacks · Popstocks" : route.page === "docs" ? "Docs · Popstocks" : "Popstocks: trade the people moving the markets";
   }, [route]);
 
   // Cursor spotlight + gentle tilt on cards (one listener for the whole app).
@@ -63,6 +64,7 @@ function App() {
         {route.page === "terminal" && <Terminal key={route.id} id={route.id} />}
         {route.page === "leaderboard" && <Leaderboard />}
         {route.page === "markets" && <MarketsPage />}
+        {route.page === "buybacks" && <Buybacks />}
         {route.page === "docs" && <Docs slug={route.slug} />}
         {route.page === "brand" && <Brand />}
       </main>

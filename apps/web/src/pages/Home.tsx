@@ -7,6 +7,7 @@ import { PMCard } from "./Terminal";
 import { NewsLead, NewsRow } from "../News";
 import { BOOT } from "../Intro";
 import LiveLoop from "../LiveLoop";
+import { Trending } from "../Carousel";
 import { useWire, type Live } from "../hooks";
 import {
   Avatar, Icon, Logo, Sparkline, ago, compactUsd, href, useNow, useReveal,
@@ -31,7 +32,8 @@ export default function Home() {
       <Hero rows={rows} wire={wire.data} demo={demo} />
       <Marquee wire={wire.data} />
       <Kpis rows={rows} wire={wire.data} />
-      <Markets rows={rows} wire={wire.data} demo={demo} />
+      <Markets rows={rows} wire={wire.data} demo={demo} featured />
+      <Trending wire={wire.data} />
       <How />
       <LiveWire rows={rows} wire={wire} />
     </div>
@@ -55,7 +57,7 @@ function Hero({ rows, wire }: { rows: SubjectRow[]; wire: Wire | null; demo: boo
           <a className="btn btn-ghost-ink" href={href.section("how")}>How it works</a>
         </div>
         <div className="proof" style={{ animation: "fadeUp .9s ease both", animationDelay: `${BOOT + 0.85}s` }}>
-          {[["80%", "of every fee to the treasury"], ["20–70s", "between buybacks"], ["100%", "of bought tokens burned"]].map(([v, k]) => (
+          {[["2%", "fee on every trade, paid in SOL"], ["20–70s", "between buybacks"], ["100%", "of bought tokens burned"]].map(([v, k]) => (
             <div key={k}><div className="display num pv">{v}</div><div className="pk">{k}</div></div>
           ))}
         </div>
@@ -110,8 +112,8 @@ function Skel({ rows }: { rows: number }) {
 
 function How() {
   const steps: [string, string, string, string][] = [
-    ["news", "You trade $ELON", "Buy or sell on Raydium. Every trade pays a 1.5% fee.", "fees"],
-    ["vault", "80% funds his treasury", "The fee is split 80/20. The treasury gets the 80%.", "fees"],
+    ["news", "You trade $ELON", "Buy or sell in the Raydium pool. Every trade pays 2%, in SOL.", "fees"],
+    ["vault", "60% funds his treasury", "Our 1.75% is split 60 / 20 / 20: treasury, locked pool liquidity, platform.", "fees"],
     ["pulse", "The AI trades his news", "Long on good headlines, short on bad, on Hyperliquid. Hard limits on every trade.", "ai-trader"],
     ["fire", "Wins buy $ELON back", "40% of every profit buys instantly. A drip buys every 20–70s. All of it is burned.", "buybacks"],
   ];

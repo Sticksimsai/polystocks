@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { type Who, fetchBuybacks, fetchSubject, fetchTrades, type Buyback, type SubjectDetail, type Trade } from "../api";
 import Chart, { type ChartMode } from "../Chart";
-import { SUPPLY, candles as makeCandles, holders as makeHolders, person, rng, stats as makeStats, swap, swaps as makeSwaps, type Swap } from "../demo";
+import { SUPPLY, demoBacking, candles as makeCandles, holders as makeHolders, person, rng, stats as makeStats, swap, swaps as makeSwaps, type Swap } from "../demo";
 import { useSignals } from "../hooks";
 import { NewsLead, NewsRow } from "../News";
 import { openStory } from "../Story";
@@ -76,6 +76,13 @@ export default function Terminal({ id }: { id: string }) {
     const r = rng(id + range + "tm");
     return candles.filter((_, i) => i > 20 && r() < 0.035).map((c, i) => ({ time: c.time, side: i % 3 === 2 ? "close" : r() > 0.35 ? "long" : "short" }));
   }, [candles, id, range]);
+  const callMarks = useMemo(() => {
+    const real = (sig.data?.news ?? []).map((n) => ({ time: Math.floor(new Date(n.publishedAt).getTime() / 1000), call: n.call }));
+    // Preview: spread a few calls/puts across older candles so the key has history to show.
+    const r = rng(id + range + "cm");
+    const demo = candles.filter((_, i) => i > 10 && i < candles.length - 30 && r() < 0.03).map((c) => ({ time: c.time, call: (r() > 0.4 ? "call" : "put") as "call" | "put" }));
+    return [...demo, ...real];
+  }, [sig.data, candles, id, range]);
   const onReady = useCallback((f: (p: number) => void) => { tick.current = f; }, []);
 
   if (subject === null && !sig.data && !sig.loading) {
@@ -131,7 +138,7 @@ export default function Terminal({ id }: { id: string }) {
           </div>
           <div className="sym-chips">
             <span className="chip"><Icon name="check" size={12} />Official token</span>
-            <span className="chip">Solana · Raydium LaunchLab</span>
+            <span className="chip">Solana · Raydium pool · LP locked</span>
             <span className={`chip ${halted ? "chip-warn" : "chip-up"}`}><span className="dot dot-live" />{halted ? "Trader paused" : "AI trader active"}</span>
           </div>
         </div>
@@ -174,9 +181,8 @@ export default function Terminal({ id }: { id: string }) {
               <span className="grow" />
               {prices.slice(0, 3).map(([c, v]) => <span key={c} className="ref hide-sm">{c} <b className="num">{v < 1 ? v.toFixed(4) : v.toLocaleString("en-US", { maximumFractionDigits: 2 })}</b></span>)}
             </div>
-            <Chart candles={candles} buybacks={markerTimes} trades={tradeMarks} showMarkers={overlay} mode={mode} onReady={onReady} />
+            <Chart candles={candles} buybacks={markerTimes} trades={tradeMarks} calls={callMarks} floor={demoBacking(id, p?.price ?? last)} showMarkers={overlay} mode={mode} onReady={onReady} />
             <div className="chart-foot">
-              <span><i className="lg lg-long" />Long</span><span><i className="lg lg-short" />Short</span><span><i className="lg lg-bb" />Buyback</span>
               <span className="grow" />
               <span className="muted">Preview prices until the indexer is live · hover for OHLC</span>
             </div>
@@ -202,7 +208,7 @@ export default function Terminal({ id }: { id: string }) {
         </div>
 
         <aside className="tv-side">
-          <TradePanel ticker={ticker} name={name} last={last} curve={st.curve} />
+          <TradePanel ticker={ticker} name={name} last={last} backing={demoBacking(id, p?.price ?? last)} />
 
           <section className="pcard pad">
             <div className="ph"><h3>News sentiment</h3><span className="muted sm">{s ? `${s.news.length} headlines · 48h` : "Loading…"}</span></div>
@@ -285,7 +291,7 @@ function Overview({ id, name, ticker, subject, halted, demo, xHandle }: { id: st
       <div className="ov-about">
         <h4>About</h4>
         <p>{p?.bio ?? `${name}'s official attention token.`}</p>
-        <p className="muted">${ticker} is the only official token for {name}. Every trade pays a fee; 80% of it funds a treasury that trades {name.split(" ")[0]}'s news on Hyperliquid and spends its profits buying ${ticker} back and burning it.</p>
+        <p className="muted">${ticker} is the only official token for {name}. Every buy and sell pays 2%; 60% of our 1.75% share funds a treasury that trades {name.split(" ")[0]}'s news on Hyperliquid and spends its profits buying ${ticker} back and burning it.</p>
         <div className="ov-links">
           {xHandle && <a className="chip" href={`https://x.com/${xHandle}`} target="_blank" rel="noreferrer"><Icon name="xlogo" size={12} />@{xHandle}</a>}
           {p?.markets.map((m) => <span key={m} className="chip">Trades {m}-PERP</span>)}
@@ -300,16 +306,17 @@ function Overview({ id, name, ticker, subject, halted, demo, xHandle }: { id: st
             ["Supply", compact(SUPPLY)],
             ["Burned so far", `${compact(st.burned)} (${((st.burned / SUPPLY) * 100).toFixed(2)}%)`],
             ["24h trades", `${st.txns.toLocaleString()} (${Math.round((st.buys / st.txns) * 100)}% buys)`],
-            ["Curve progress", `${Math.round(st.curve * 100)}%${st.curve >= 1 ? " · graduated" : ""}`],
+            ["Pool liquidity", "Locked forever"],
             ["Mint", subject?.mint ? `${subject.mint.slice(0, 4)}…${subject.mint.slice(-4)}` : "At launch"],
           ] as const).map(([k, v]) => <div key={k} className="kv"><span>{k}</span><span className="num">{v}</span></div>)}
         </div>
         <div className="kvcard">
           <h4>Fees {demo && <DemoNote demo>Preview</DemoNote>}</h4>
           {([
-            ["Fee per trade", "1.5% + 0.25% Raydium"],
-            ["To the treasury", "80%"],
-            ["To the platform", "20%"],
+            ["Fee per trade", "2% (1.75% ours + 0.25% LP)"],
+            ["To the treasury", "60% of ours"],
+            ["To the pool, locked", "20% of ours"],
+            ["To the platform", "20% of ours"],
             ["Lifetime fees", fees ? sol(fees.total) : "—"],
             ["Lifetime to treasury", fees ? sol(fees.aiTreasury) : "—"],
           ] as const).map(([k, v]) => <div key={k} className="kv"><span>{k}</span><span className="num">{v}</span></div>)}
@@ -327,7 +334,7 @@ function Overview({ id, name, ticker, subject, halted, demo, xHandle }: { id: st
       </div>
 
       <div className="flowline" aria-label="How fees flow">
-        {["You trade $" + ticker, "1.5% fee", "80% → treasury", "AI trades the news", "Profit buys $" + ticker, "Burned"].map((t, i) => (
+        {["You trade $" + ticker, "2% fee", "60% → treasury", "AI trades the news", "Profit buys $" + ticker, "Burned"].map((t, i) => (
           <span key={t} className="fl" style={{ animationDelay: `${i * 0.08}s` }}>{t}</span>
         ))}
       </div>
@@ -563,17 +570,17 @@ function Holders({ id, ticker }: { id: string; ticker: string }) {
 
 /* ---------------- trade panel ---------------- */
 
-function TradePanel({ ticker, name, last, curve }: { ticker: string; name: string; last: number; curve: number }) {
+function TradePanel({ ticker, name, last, backing }: { ticker: string; name: string; last: number; backing: number }) {
   const [side, setSide] = useState<"buy" | "sell">("buy");
   const [amt, setAmt] = useState("1");
   const [slip, setSlip] = useState(1);
-  const fee = 0.0175;
+  const fee = 0.02;
   const n = Math.max(0, parseFloat(amt) || 0);
   const buy = side === "buy";
   const usdIn = buy ? n * SOL_USD : n * last;
   const impact = Math.min(9.9, (usdIn / 60_000) * 100);
   const receive = buy ? `${compact((usdIn * (1 - fee)) / last)} ${ticker}` : sol((usdIn * (1 - fee)) / SOL_USD);
-  const toTreasury = usdIn * 0.015 * 0.8;
+  const toTreasury = usdIn * 0.0175 * 0.6;
   return (
     <section className="pcard order" aria-label={`Trade ${ticker}`}>
       <div className={`bs ${side}`} role="tablist" aria-label="Side">
@@ -599,7 +606,7 @@ function TradePanel({ ticker, name, last, curve }: { ticker: string; name: strin
         <div className="kv"><span>You receive (est.)</span><span className="num" style={{ color: "var(--text)", fontWeight: 600 }}>{receive}</span></div>
         <div className="kv"><span>Price</span><span className="num">{price(last)}</span></div>
         <div className="kv"><span>Price impact</span><span className={`num ${impact > 3 ? "down" : ""}`}>{impact.toFixed(2)}%</span></div>
-        <div className="kv"><span>Fee (1.5% + 0.25% Raydium)</span><span className="num">{usd(usdIn * fee, 2)}</span></div>
+        <div className="kv"><span>Fee (2%: 1.75% + 0.25% LP)</span><span className="num">{usd(usdIn * fee, 2)}</span></div>
         <div className="kv"><span>Funds {name.split(" ")[0]}'s treasury</span><span className="num up">+{usd(toTreasury, 2)}</span></div>
         <div className="kv"><span>Max slippage</span>
           <span className="slip">{[0.5, 1, 2].map((v) => <button key={v} type="button" aria-pressed={slip === v} onClick={() => setSlip(v)}>{v}%</button>)}</span>
@@ -609,9 +616,9 @@ function TradePanel({ ticker, name, last, curve }: { ticker: string; name: strin
         Connect wallet to {buy ? "buy" : "sell"} ${ticker}
       </button>
       <div className="curve">
-        <div className="ph"><span className="muted sm">Bonding curve</span><span className="num sm">{Math.min(100, Math.round(curve * 100))}%</span></div>
-        <div className="cd-bar"><span style={{ width: `${Math.min(100, curve * 100)}%` }} /></div>
-        <div className="muted sm" style={{ marginTop: 6 }}>{curve >= 1 ? "Graduated to a Raydium pool." : "At 100% it moves to a full Raydium pool. Fees keep flowing to the treasury."}</div>
+        <div className="ph"><span className="muted sm">Price vs backing</span><span className={`num sm ${last >= backing ? "up" : "down"}`}>{last >= backing ? "+" : ""}{Math.round((last / backing - 1) * 100)}%</span></div>
+        <div className="cd-bar"><span style={{ width: `${Math.min(100, (backing / last) * 100)}%`, background: "#d28e05" }} /></div>
+        <div className="muted sm" style={{ marginTop: 6 }}>Backing {price(backing)} per token. {last >= backing ? "Below it, buybacks run up to 3× faster." : "Under backing: buybacks are running faster."}</div>
       </div>
     </section>
   );

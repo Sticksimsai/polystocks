@@ -181,3 +181,29 @@ export interface Wire {
 
 export const fetchSignals = (id: string) => get<Signals>(`/v1/signals/${encodeURIComponent(id)}`);
 export const fetchWire = () => get<Wire>("/v1/wire");
+
+/** Fund mechanics and, once launched, live pool/backing numbers (GET /v1/fund/:id). */
+export interface Fund {
+  id: string; name: string; ticker: string; solUsd: number | null;
+  status: "prelaunch" | "live";
+  plannedSeedUsd?: number;
+  mechanics: {
+    feeTotalBps: number; feeRaydiumBps: number; feeOursBps: number;
+    split: { treasuryBps: number; liquidityBps: number; platformBps: number };
+    profitLockBps: number; profitLiquidityBps: number;
+    floor: { maxMultiplier: number; fullDiscountBps: number };
+    drip: { minSec: number; maxSec: number };
+    lpLocked: boolean;
+  };
+  [k: string]: unknown;
+}
+export const FUND_DEFAULT: Fund["mechanics"] = {
+  feeTotalBps: 200, feeRaydiumBps: 25, feeOursBps: 175,
+  split: { treasuryBps: 6000, liquidityBps: 2000, platformBps: 2000 },
+  profitLockBps: 4000, profitLiquidityBps: 5000,
+  floor: { maxMultiplier: 3, fullDiscountBps: 2000 },
+  drip: { minSec: 20, maxSec: 70 }, lpLocked: true,
+};
+export async function fetchFund(id = "elon"): Promise<Fund | null> {
+  return get<Fund>(`/v1/fund/${encodeURIComponent(id)}`);
+}
