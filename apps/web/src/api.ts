@@ -133,12 +133,14 @@ export interface Headline {
 export interface PMarket { question: string; outcomes: { name: string; prob: number }[]; volumeUsd: number; volume24hUsd: number; url: string; endDate: string | null; image?: string | null }
 export interface Post { id: string; text: string; author: string; handle: string; avatar: string | null; url: string; createdAt: string; likes: number; reposts: number }
 export interface Who { id: string; name: string; ticker: string }
+export interface Video { id: string; title: string; channel: string; publishedAt: string; thumb: string; url: string; views: number | null; related: boolean }
 
 export interface Signals {
   person: Who & { xHandle: string | null };
   news: Headline[];
   markets: PMarket[];
   posts: Post[];
+  videos?: Video[];
   xEnabled: boolean;
   prices: Record<string, number>;
   at: string;
@@ -148,6 +150,7 @@ export interface Wire {
   news: (Headline & { person: Who })[];
   markets: (PMarket & { person: Who })[];
   posts: (Post & { person: Who })[];
+  videos?: Video[];
   xEnabled: boolean;
   at: string;
 }

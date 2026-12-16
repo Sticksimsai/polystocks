@@ -52,7 +52,7 @@ describe("sentiment", () => {
   });
 });
 
-import { parseBingRss } from "../src/signals.js";
+import { parseBingRss, parseYouTubeFeed } from "../src/signals.js";
 const BING_XML = `<rss><channel><item><title>Elon Musk&apos;s data centre &amp; the wall</title><link>http://www.bing.com/news/apiclick.aspx?ref=FexRss&amp;url=https%3a%2f%2fwww.msn.com%2fen-us%2fnews%2fother%2fx&amp;c=1</link><description>The six-story wall is meant to blunt noise.</description><pubDate>Wed, 16 Dec 2026 03:57:00 GMT</pubDate><News:Source>The Wall Street Journal on MSN</News:Source><News:Image>http://www.bing.com/th?id=ONUT.abc&amp;pid=News</News:Image></item></channel></rss>`;
 describe("parseBingRss", () => {
   it("extracts the publisher link, image, source and summary", () => {
@@ -63,5 +63,17 @@ describe("parseBingRss", () => {
     expect(h!.source).toBe("The Wall Street Journal");
     expect(h!.image).toBe("https://www.bing.com/th?id=ONUT.abc&pid=News&w=640&h=360&c=14");
     expect(h!.summary).toMatch(/six-story/);
+  });
+});
+
+describe("parseYouTubeFeed", () => {
+  const xml = `<feed><author><name>Bloomberg Television</name></author>
+  <entry><yt:videoId>abc123</yt:videoId><title>Tesla &amp; SpaceX: Musk's big week</title><link rel="alternate" href="https://www.youtube.com/watch?v=abc123"/><published>2026-12-16T15:00:00+00:00</published><media:statistics views="1200"/></entry>
+  <entry><yt:videoId>short1</yt:videoId><title>A short</title><link rel="alternate" href="https://www.youtube.com/shorts/short1"/><published>2026-12-16T14:00:00+00:00</published></entry>
+  </feed>`;
+  it("reads videos, decodes titles and skips shorts", () => {
+    const v = parseYouTubeFeed(xml);
+    expect(v).toHaveLength(1);
+    expect(v[0]).toMatchObject({ id: "abc123", title: "Tesla & SpaceX: Musk's big week", channel: "Bloomberg Television", views: 1200, thumb: "https://i.ytimg.com/vi/abc123/hqdefault.jpg" });
   });
 });

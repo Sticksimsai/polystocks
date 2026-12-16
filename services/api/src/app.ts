@@ -2,10 +2,13 @@ import cors from "@fastify/cors";
 import rateLimit from "@fastify/rate-limit";
 import Fastify, { type FastifyInstance } from "fastify";
 import { backingPerToken, repo, type Db, type Env } from "@polystocks/core";
-import { PROFILES, mids, news, polymarket, posts, xEnabled, type Profile } from "./signals.js";
+import { PROFILES, mids, news, polymarket, posts, videos, xEnabled, type Profile } from "./signals.js";
 
 const LAMPORTS = 1e9;
 const lamportsToSol = (v: string | bigint | null) => (v === null ? null : Number(v) / LAMPORTS);
+
+/** Extra words that make a news clip about this person (their companies and products). */
+const VIDEO_EXTRA: Record<string, string[]> = { elon: ["Musk", "Tesla", "SpaceX", "xAI", "Grok", "Starlink", "Neuralink", "DOGE", "Robotaxi", "Optimus"] };
 
 export async function buildApp(env: Env, db: Db): Promise<FastifyInstance> {
   const app = Fastify({ logger: { level: env.LOG_LEVEL }, trustProxy: true });
@@ -178,11 +181,12 @@ export async function buildApp(env: Env, db: Db): Promise<FastifyInstance> {
   app.get<{ Params: { id: string } }>("/v1/signals/:id", async (req, reply) => {
     const p = await profileFor(req.params.id);
     if (!p) return reply.code(404).send({ error: "unknown person" });
-    const [n, m, x, px] = await Promise.all([
+    const [n, m, x, px, v] = await Promise.all([
       settled(news(p.keywords, 15), [], "news"),
       settled(polymarket(p.polymarketQuery ?? p.name, 6), [], "polymarket"),
       settled(p.xHandle ? posts(p.xHandle, 10) : Promise.resolve([]), [], "x"),
       settled(mids(), {} as Record<string, number>, "prices"),
+      settled(videos([...p.keywords, ...VIDEO_EXTRA[p.id] ?? []], 12), [], "videos"),
     ]);
     reply.header("cache-control", "public, max-age=30");
     return {
@@ -190,6 +194,7 @@ export async function buildApp(env: Env, db: Db): Promise<FastifyInstance> {
       news: n.data,
       markets: m.data,
       posts: x.data,
+      videos: v.data,
       xEnabled: xEnabled(),
       prices: Object.fromEntries((p.perps ?? []).filter((c) => c in px.data).map((c) => [c, px.data[c]!])),
       errors: { news: n.error, polymarket: m.error, x: x.error, prices: px.error },
@@ -199,6 +204,7 @@ export async function buildApp(env: Env, db: Db): Promise<FastifyInstance> {
 
   /** The newswire across everyone: latest headlines, odds and posts, newest first. */
   app.get("/v1/wire", async (_req, reply) => {
+    const vids = settled(videos(PROFILES.flatMap((p) => [...p.keywords, ...VIDEO_EXTRA[p.id] ?? []]), 16), [], "videos");
     const per = await Promise.all(PROFILES.map(async (p) => {
       const share = (n: number) => Math.max(2, Math.ceil(n / PROFILES.length));
       const [n, m, x] = await Promise.all([
@@ -218,6 +224,7 @@ export async function buildApp(env: Env, db: Db): Promise<FastifyInstance> {
       news: per.flatMap((x) => x.news).sort((a, b) => b.publishedAt.localeCompare(a.publishedAt)).slice(0, 30),
       markets: per.flatMap((x) => x.markets).sort((a, b) => b.volume24hUsd - a.volume24hUsd).slice(0, 12),
       posts: per.flatMap((x) => x.posts).sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 20),
+      videos: (await vids).data,
       xEnabled: xEnabled(),
       at: new Date().toISOString(),
     };

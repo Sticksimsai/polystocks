@@ -258,3 +258,63 @@ export function mids(): Promise<Record<string, number>> {
     return Object.fromEntries(Object.entries(raw).filter(([k]) => !k.startsWith("@")).map(([k, v]) => [k, Number(v)]));
   });
 }
+
+// ---------------- news videos (YouTube channel feeds, no key needed) ----------------
+
+export interface Video { id: string; title: string; channel: string; publishedAt: string; thumb: string; url: string; views: number | null; related: boolean }
+
+/** Big business-news channels. A feed that fails is skipped, so the list can change without breaking anything. */
+const VIDEO_CHANNELS = [
+  "UCIALMKvObZNtJ6AmdCLP7Lg", // Bloomberg Television
+  "UCvJJ_dzjViJCoLf5uKUTwoA", // CNBC
+  "UCrM7B7SL_g1edFOnmj-SDKg", // Bloomberg Technology
+  "UCEAZeUIeJs0IjQiqTCdVSIg", // Yahoo Finance
+  "UCCXoCcu9Rp7NPbTzIvogpZg", // Fox Business
+  "UChqUTb7kYRX8-EiaN3XFrSQ", // Reuters
+  "UCoMdktPbSTixAyNGwb-UYkQ", // Sky News
+  "UCK7tptUDHh-RYDsdxO1-5QQ", // Wall Street Journal
+  "UCCjyq_K1Xwfg8Lndy7lKMpA", // TechCrunch
+];
+
+export function parseYouTubeFeed(xml: string): Omit<Video, "related">[] {
+  const channel = decodeXml(xml.match(/<author>\s*<name>([^<]+)<\/name>/)?.[1] ?? "");
+  const out: Omit<Video, "related">[] = [];
+  for (const m of xml.matchAll(/<entry>([\s\S]*?)<\/entry>/g)) {
+    const e = m[1]!;
+    const id = e.match(/<yt:videoId>([^<]+)<\/yt:videoId>/)?.[1];
+    const title = e.match(/<title>([^<]*)<\/title>/)?.[1];
+    const published = e.match(/<published>([^<]+)<\/published>/)?.[1];
+    const href = e.match(/<link rel="alternate" href="([^"]+)"/)?.[1] ?? "";
+    if (!id || !title || !published || href.includes("/shorts/")) continue; // shorts are vertical; skip
+    const views = e.match(/<media:statistics views="(\d+)"/)?.[1];
+    out.push({ id, title: decodeXml(title), channel, publishedAt: new Date(published).toISOString(), thumb: `https://i.ytimg.com/vi/${id}/hqdefault.jpg`, url: `https://www.youtube.com/watch?v=${id}`, views: views ? Number(views) : null });
+  }
+  return out;
+}
+
+async function channelVideos(id: string) {
+  return cached(`yt:${id}`, 10 * 60_000, async () => {
+    const res = await fetch(`https://www.youtube.com/feeds/videos.xml?channel_id=${id}`, { headers: UA, signal: AbortSignal.timeout(8000) });
+    if (!res.ok) throw new Error(`youtube ${res.status}`);
+    return parseYouTubeFeed(await res.text());
+  });
+}
+
+/**
+ * Recent news clips. Clips that mention the person (or their companies) come
+ * first and are marked related; the rest is filled with the latest market news
+ * so the row is never empty.
+ */
+export async function videos(keywords: string[], limit = 12): Promise<Video[]> {
+  const all = (await Promise.allSettled(VIDEO_CHANNELS.map(channelVideos)))
+    .flatMap((r) => (r.status === "fulfilled" ? r.value : []));
+  const weekAgo = Date.now() - 7 * 86_400_000;
+  const fresh = all.filter((v) => new Date(v.publishedAt).getTime() > weekAgo);
+  const words = keywords.flatMap((k) => k.split(/\s+/)).filter((w) => w.length > 2).map((w) => w.toLowerCase());
+  const rx = new RegExp(`\\b(${[...new Set(words)].map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})\\b`, "i");
+  const seen = new Set<string>();
+  const uniq = fresh.filter((v) => (seen.has(v.id) ? false : (seen.add(v.id), true)));
+  const related = uniq.filter((v) => rx.test(v.title)).sort((a, b) => b.publishedAt.localeCompare(a.publishedAt));
+  const rest = uniq.filter((v) => !rx.test(v.title)).sort((a, b) => b.publishedAt.localeCompare(a.publishedAt));
+  return [...related.map((v) => ({ ...v, related: true })), ...rest.map((v) => ({ ...v, related: false }))].slice(0, limit);
+}

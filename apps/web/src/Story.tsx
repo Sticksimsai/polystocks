@@ -1,5 +1,5 @@
 import { useEffect, useRef, useSyncExternalStore } from "react";
-import type { Headline, PMarket, Post, Who } from "./api";
+import type { Headline, PMarket, Post, Video, Who } from "./api";
 import { Favicon, Tag, Thumb } from "./News";
 import { Avatar, Icon, Logo, ago, compactUsd, href, odds } from "./ui";
 
@@ -15,7 +15,8 @@ type P = Post & { person?: Who };
 export type Story =
   | { kind: "news"; item: N; who?: Who; more?: N[] }
   | { kind: "market"; item: M; who?: Who; more?: M[] }
-  | { kind: "post"; item: P; who?: Who; more?: P[] };
+  | { kind: "post"; item: P; who?: Who; more?: P[] }
+  | { kind: "video"; item: Video & { person?: Who }; who?: Who; more?: Video[] };
 
 let current: Story | null = null;
 const subs = new Set<() => void>();
@@ -73,9 +74,9 @@ export function StoryModal() {
   useEffect(() => { body.current?.scrollTo({ top: 0 }); }, [s]);
 
   if (!s) return null;
-  const who = s.who ?? s.item.person;
-  const label = s.kind === "news" ? "Popstocks Wire" : s.kind === "market" ? "Prediction call" : "Social pulse";
-  const ic = s.kind === "news" ? "news" : s.kind === "market" ? "chart" : "xlogo";
+  const who = s.who ?? s.item.person ?? (s.kind === "video" && s.item.related ? { id: "elon", name: "Elon Musk", ticker: "ELON" } : undefined);
+  const label = s.kind === "news" ? "Popstocks Wire" : s.kind === "market" ? "Prediction call" : s.kind === "video" ? "News video" : "Social pulse";
+  const ic = s.kind === "news" ? "news" : s.kind === "market" ? "chart" : s.kind === "video" ? "pulse" : "xlogo";
 
   return (
     <div className="sm-backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget) closeStory(); }}>
@@ -88,6 +89,7 @@ export function StoryModal() {
           {s.kind === "news" && <NewsView s={s} who={who} />}
           {s.kind === "market" && <MarketView s={s} who={who} />}
           {s.kind === "post" && <PostView s={s} who={who} />}
+          {s.kind === "video" && <VideoView s={s} who={who} />}
         </div>
       </div>
     </div>
@@ -245,6 +247,40 @@ function PostView({ s, who }: { s: Extract<Story, { kind: "post" }>; who?: Who }
         <TokenStrip who={who} note="mentioned in this post" />
       </div>
       <Source label="Posted on" name="X" url={p.url} />
+    </>
+  );
+}
+
+function VideoView({ s, who }: { s: Extract<Story, { kind: "video" }>; who?: Who }) {
+  const v = s.item;
+  const now = Date.now();
+  const more = (s.more ?? []).filter((x) => x.id !== v.id).slice(0, 4);
+  return (
+    <>
+      <div className="sm-video">
+        <iframe key={v.id} title={v.title} src={`https://www.youtube-nocookie.com/embed/${v.id}?autoplay=1&rel=0&modestbranding=1&playsinline=1`}
+          allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen />
+      </div>
+      <div className="sm-pad">
+        <div className="nmeta"><span className="tv-ch">{v.channel.charAt(0)}</span>{v.channel}<span>·</span>{ago(v.publishedAt, now)}{v.views != null && <><span>·</span>{v.views.toLocaleString()} views</>}</div>
+        <h2 className="sm-h">{v.title}</h2>
+        {who && <TokenStrip who={who} note="in the news" />}
+        {more.length > 0 && (
+          <div className="sm-more">
+            <h4>More videos</h4>
+            <ul>
+              {more.map((m) => (
+                <li key={m.id} {...storyProps(() => ({ ...s, item: m }))}>
+                  <img className="sm-more-img" src={m.thumb.replace("hqdefault", "mqdefault")} alt="" referrerPolicy="no-referrer" />
+                  <div><div className="hl clamp2">{m.title}</div><div className="nmeta">{m.channel} · {ago(m.publishedAt, now)}</div></div>
+                  <span className="tv-mini"><svg width="12" height="12" viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5z" fill="currentColor" /></svg></span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </div>
+      <Source label="Video from" name={`${v.channel} on YouTube`} url={v.url} />
     </>
   );
 }
