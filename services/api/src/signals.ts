@@ -167,6 +167,8 @@ export async function news(keywords: string[], limit = 12): Promise<Headline[]> 
   const now = Date.now();
   return [...out.values()]
     .filter((h) => now - Date.parse(h.publishedAt) < 3 * 86_400_000)
+    // Drop social posts that come through as "articles" (whole post as the title).
+    .filter((h) => h.title.length <= 200 && !/^(facebook|instagram|tiktok|youtube)$/i.test(h.source))
     .sort((a, b) => b.publishedAt.localeCompare(a.publishedAt))
     .slice(0, limit)
     .map((h) => ({ ...h, breaking: now - Date.parse(h.publishedAt) < 90 * 60_000 }));

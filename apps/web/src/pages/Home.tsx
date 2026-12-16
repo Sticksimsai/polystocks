@@ -155,14 +155,21 @@ function LiveWire({ rows, wire }: { rows: SubjectRow[]; wire: Live<Wire> }) {
       <div className="wire">
         <div className="card spot reveal d1">
           <div className="card-head"><h3><span className="ico-sq"><Icon name="news" size={14} /></span>News</h3><span className="muted" style={{ fontSize: 13 }}>Google · Bing News</span></div>
-          {w && f(w.news)[0] ? (
-            <div className="wire-news" aria-live="polite">
-              <NewsLead n={f(w.news)[0]!} who={f(w.news)[0]!.person} now={now} />
-              <ul className="list scroll">
-                {f(w.news).slice(1, 24).map((n, i) => <li key={`${n.url}${i}`}><NewsRow n={n} who={n.person} now={now} /></li>)}
-              </ul>
-            </div>
-          ) : (
+          {w && f(w.news)[0] ? (() => {
+            const list = f(w.news);
+            // Lead with the newest story that has a picture (from the top few).
+            const li = Math.max(0, list.slice(0, 8).findIndex((n) => !!n.image));
+            const lead = list[li]!;
+            const rest = list.filter((_, i) => i !== li).slice(0, 23);
+            return (
+              <div className="wire-news" aria-live="polite">
+                <NewsLead n={lead} who={lead.person} now={now} />
+                <ul className="list scroll">
+                  {rest.map((n, i) => <li key={`${n.url}${i}`}><NewsRow n={n} who={n.person} now={now} /></li>)}
+                </ul>
+              </div>
+            );
+          })() : (
             <ul className="list"><li>{w ? <span className="empty">No headlines in the last two days.</span> : <Skel rows={6} />}</li></ul>
           )}
         </div>

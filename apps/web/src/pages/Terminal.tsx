@@ -399,7 +399,9 @@ export function CallTag({ c }: { c?: string }) {
 function NewsList({ s, loading, now }: { s: S; loading: boolean; now: number }) {
   if (!s) return loading ? <Loading /> : <div className="empty">News is reconnecting.</div>;
   if (!s.news.length) return <div className="empty">No headlines in the last two days.</div>;
-  const [lead, ...rest] = s.news;
+  const li = Math.max(0, s.news.slice(0, 8).findIndex((n) => !!n.image));
+  const lead = s.news[li];
+  const rest = s.news.filter((_, i) => i !== li);
   const who = { id: s.person.id, name: s.person.name, ticker: s.person.ticker };
   return (
     <div className="newsgrid">
