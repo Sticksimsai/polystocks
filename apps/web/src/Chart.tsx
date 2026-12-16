@@ -3,7 +3,7 @@ import {
   AreaSeries, CandlestickSeries, ColorType, CrosshairMode, HistogramSeries, LineSeries, createChart, createSeriesMarkers,
   type IChartApi, type ISeriesApi, type ISeriesMarkersPluginApi, type SeriesMarker, type SeriesType, type Time, type UTCTimestamp,
 } from "lightweight-charts";
-import type { Candle } from "./demo";
+export interface Candle { time: number; open: number; high: number; low: number; close: number; volume: number }
 
 export type ChartMode = "candles" | "line" | "area";
 

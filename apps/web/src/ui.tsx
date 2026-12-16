@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import type { FeedEvent } from "./api";
-import { avatarStyle, initials } from "./demo";
+import WalletButton from "./WalletButton";
+import { avatarStyle, initials } from "./avatar";
 
 // ---------------- routing (hash based: works on any static host) ----------------
 
@@ -59,7 +60,17 @@ export const signedUsd = (n: number) => (n >= 0 ? "+" : "") + usd(n);
 /** Odds as Polymarket shows them: "<1" and ">99" instead of a misleading 0 or 100. */
 export const odds = (p: number) => (p < 0.01 ? "<1" : p > 0.99 ? ">99" : String(Math.round(p * 100)));
 export const pct = (n: number) => `${n >= 0 ? "+" : "−"}${Math.abs(n).toFixed(1)}%`;
-export const price = (n: number) => "$" + (n < 1 ? n.toFixed(n < 0.01 ? 5 : 4) : n.toFixed(2));
+const SUB = "₀₁₂₃₄₅₆₇₈₉";
+/** Prices from $1,000s down to $0.0₆5 = $0.0000005 (subscript = zeros after the point, as on DEX screeners). */
+export const price = (n: number) => {
+  if (!Number.isFinite(n)) return "—";
+  if (n >= 1) return "$" + n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  if (n >= 0.001) return "$" + n.toFixed(n < 0.01 ? 5 : 4);
+  if (n <= 0) return "$0";
+  const zeros = Math.ceil(-Math.log10(n)) - 1; // zeros between the point and the first digit
+  const digits = Math.round(n * 10 ** (zeros + 3)).toString().slice(0, 3).replace(/0+$/, "") || "0";
+  return "$0.0" + String(zeros).split("").map((d) => SUB[+d]).join("") + digits;
+};
 export const sol = (n: number) => `${n.toLocaleString("en-US", { maximumFractionDigits: 2 })} SOL`;
 export const compact = (n: number) => Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 }).format(n);
 
@@ -210,7 +221,6 @@ export function TopBar({ route }: { route: Route }) {
           <a style={{ ["--d" as string]: ".05s" }} href={href.markets} aria-current={route.page === "markets" || route.page === "terminal" ? "page" : undefined}>Markets</a>
           <a style={{ ["--d" as string]: ".1s" }} href={href.section("wire")}>Live wire</a>
           <a style={{ ["--d" as string]: ".12s" }} href={href.buybacks} aria-current={route.page === "buybacks" ? "page" : undefined}>Buybacks</a>
-          <a style={{ ["--d" as string]: ".15s" }} href={href.leaderboard} aria-current={route.page === "leaderboard" ? "page" : undefined}>Leaderboard</a>
           <a style={{ ["--d" as string]: ".2s" }} href={href.docs()} aria-current={route.page === "docs" ? "page" : undefined}>Docs</a>
           <a style={{ ["--d" as string]: ".25s" }} href={href.brand} aria-current={route.page === "brand" ? "page" : undefined}>Brand</a>
         </nav>
@@ -221,7 +231,7 @@ export function TopBar({ route }: { route: Route }) {
           <span className="kbd" aria-hidden="true">/</span>
         </form>
         <button className="iconbtn" type="button" aria-label="Notifications"><Icon name="bell" size={20} /></button>
-        <button className="avatar-btn" type="button" aria-label="Connect wallet"><Icon name="user" size={18} /></button>
+        <WalletButton />
       </div>
     </header>
   );

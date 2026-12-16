@@ -13,13 +13,9 @@ export interface Profile {
 }
 
 /** Built-in profiles so the site shows live signals before tokens launch. */
+/** Funds that are live or launching. Elon is the first and, for now, the only one. */
 export const PROFILES: Profile[] = [
   { id: "elon", name: "Elon Musk", ticker: "ELON", keywords: ["Elon Musk"], xHandle: "elonmusk", polymarketQuery: "Elon Musk", perps: ["TSLA", "DOGE"] },
-  { id: "trump", name: "Donald Trump", ticker: "TRUMP", keywords: ["Donald Trump"], xHandle: "realDonaldTrump", polymarketQuery: "Trump", perps: ["BTC"] },
-  { id: "jensen", name: "Jensen Huang", ticker: "JENSEN", keywords: ["Jensen Huang", "Nvidia"], xHandle: "nvidia", polymarketQuery: "Nvidia", perps: ["NVDA"] },
-  { id: "altman", name: "Sam Altman", ticker: "ALTMAN", keywords: ["Sam Altman", "OpenAI"], xHandle: "sama", polymarketQuery: "OpenAI", perps: [] },
-  { id: "swift", name: "Taylor Swift", ticker: "SWIFT", keywords: ["Taylor Swift"], xHandle: "taylorswift13", polymarketQuery: "Taylor Swift", perps: [] },
-  { id: "mrbeast", name: "MrBeast", ticker: "MRBEAST", keywords: ["MrBeast"], xHandle: "MrBeast", polymarketQuery: "MrBeast", perps: [] },
 ];
 
 export type Call = "call" | "put" | "watch";

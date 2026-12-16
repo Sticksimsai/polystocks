@@ -1,8 +1,6 @@
-// Client for the Popstocks API, with a demo fallback so the site is
-// presentable before the first token launches. Anything shown from the
-// fallback is labelled as demo data in the UI.
+// Client for the Popstocks API. Everything here is real: when the API has no
+// data yet (before launch), callers get empty results, never invented ones.
 
-import { demoBuybacks, demoFeed, demoLeaderboard, demoSubjectDetail, demoSubjects, demoTrades } from "./demo";
 
 const rawApi = (import.meta.env.VITE_API_URL ?? import.meta.env.VITE_API_HOST ?? "") as string;
 export const API_URL = rawApi ? (/^https?:\/\//.test(rawApi) ? rawApi : `https://${rawApi}`).replace(/\/$/, "") : "";
@@ -106,48 +104,23 @@ async function get<T>(path: string): Promise<T | null> {
   }
 }
 
-/** The site runs on demo data until at least one token is live. */
-let liveCache: boolean | null = null;
-async function isLive(): Promise<boolean> {
-  if (liveCache !== null) return liveCache;
-  const subjects = await get<SubjectRow[]>("/v1/subjects");
-  liveCache = !!subjects && subjects.length > 0;
-  return liveCache;
-}
-
 export async function fetchSubjects(): Promise<Result<SubjectRow[]>> {
-  const rows = await get<SubjectRow[]>("/v1/subjects");
-  if (rows && rows.length) return { data: rows, demo: false };
-  return { data: demoSubjects(), demo: true };
+  return { data: (await get<SubjectRow[]>("/v1/subjects")) ?? [], demo: false };
 }
-
 export async function fetchSubject(id: string): Promise<Result<SubjectDetail | null>> {
-  if (await isLive()) return { data: await get<SubjectDetail>(`/v1/subjects/${encodeURIComponent(id)}`), demo: false };
-  return { data: demoSubjectDetail(id), demo: true };
+  return { data: await get<SubjectDetail>(`/v1/subjects/${encodeURIComponent(id)}`), demo: false };
 }
-
 export async function fetchTrades(id: string): Promise<Result<Trade[]>> {
-  if (await isLive()) return { data: (await get<Trade[]>(`/v1/subjects/${encodeURIComponent(id)}/trades?limit=50`)) ?? [], demo: false };
-  return { data: demoTrades(id), demo: true };
+  return { data: (await get<Trade[]>(`/v1/subjects/${encodeURIComponent(id)}/trades?limit=50`)) ?? [], demo: false };
 }
-
 export async function fetchBuybacks(id: string): Promise<Result<Buyback[]>> {
-  if (await isLive()) return { data: (await get<Buyback[]>(`/v1/subjects/${encodeURIComponent(id)}/buybacks?limit=50`)) ?? [], demo: false };
-  return { data: demoBuybacks(id), demo: true };
+  return { data: (await get<Buyback[]>(`/v1/subjects/${encodeURIComponent(id)}/buybacks?limit=50`)) ?? [], demo: false };
 }
-
 export async function fetchFeed(): Promise<Result<FeedEvent[]>> {
-  if (await isLive()) return { data: (await get<FeedEvent[]>("/v1/feed?limit=40")) ?? [], demo: false };
-  return { data: demoFeed(), demo: true };
+  return { data: (await get<FeedEvent[]>("/v1/feed?limit=40")) ?? [], demo: false };
 }
-
 export async function fetchLeaderboard(days = 30): Promise<Result<LeaderRow[]>> {
-  if (await isLive()) return { data: (await get<LeaderRow[]>(`/v1/leaderboard?days=${days}`)) ?? [], demo: false };
-  return { data: demoLeaderboard(), demo: true };
-}
-
-export async function fetchHealth(): Promise<{ ok: boolean; mode?: string } | null> {
-  return get("/health");
+  return { data: (await get<LeaderRow[]>(`/v1/leaderboard?days=${days}`)) ?? [], demo: false };
 }
 
 // ---------------- live signals (always real; never demo) ----------------

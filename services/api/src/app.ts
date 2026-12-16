@@ -108,6 +108,32 @@ export async function buildApp(env: Env, db: Db): Promise<FastifyInstance> {
     }));
   });
 
+  /** Daily totals for dashboards: buybacks, burns, fees by destination and liquidity added. */
+  app.get<{ Params: { id: string }; Querystring: { days?: string } }>("/v1/fund/:id/history", async (req, reply) => {
+    const days = clamp(req.query.days, 30, 365);
+    const s = await repo.getSubject(db, req.params.id);
+    if (!s) return reply.code(404).send({ error: "unknown fund" });
+    const dec = 10 ** s.decimals;
+    const r = await db.query(
+      `WITH d AS (SELECT generate_series(date_trunc('day', now()) - ($2::int - 1) * interval '1 day', date_trunc('day', now()), interval '1 day') AS day)
+       SELECT d.day,
+         COALESCE((SELECT SUM(lamports_in) FROM buybacks b WHERE b.subject_id = $1 AND b.status = 'confirmed' AND date_trunc('day', b.created_at) = d.day), 0) AS bb_l,
+         COALESCE((SELECT SUM(tokens_out) FROM buybacks b WHERE b.subject_id = $1 AND b.status = 'confirmed' AND date_trunc('day', b.created_at) = d.day), 0) AS bb_t,
+         COALESCE((SELECT COUNT(*) FROM buybacks b WHERE b.subject_id = $1 AND b.status = 'confirmed' AND date_trunc('day', b.created_at) = d.day), 0) AS bb_n,
+         COALESCE((SELECT SUM(ai_lamports) FROM fee_events f WHERE f.subject_id = $1 AND date_trunc('day', f.created_at) = d.day), 0) AS fee_t,
+         COALESCE((SELECT SUM(liquidity_lamports) FROM fee_events f WHERE f.subject_id = $1 AND date_trunc('day', f.created_at) = d.day), 0) AS fee_l,
+         COALESCE((SELECT SUM(platform_lamports) FROM fee_events f WHERE f.subject_id = $1 AND date_trunc('day', f.created_at) = d.day), 0) AS fee_p,
+         COALESCE((SELECT SUM(lamports_in) FROM liquidity_adds a WHERE a.subject_id = $1 AND a.status = 'confirmed' AND a.kind <> 'seed' AND date_trunc('day', a.created_at) = d.day), 0) AS liq
+       FROM d ORDER BY d.day`, [s.id, days]);
+    reply.header("cache-control", "public, max-age=60");
+    return r.rows.map((x) => ({
+      day: new Date(x.day).toISOString().slice(0, 10),
+      buybackSol: lamportsToSol(x.bb_l), buybacks: Number(x.bb_n), burned: Number(x.bb_t) / dec,
+      feesSol: { treasury: lamportsToSol(x.fee_t), liquidity: lamportsToSol(x.fee_l), platform: lamportsToSol(x.fee_p) },
+      liquidityAddedSol: lamportsToSol(x.liq),
+    }));
+  });
+
   app.get<{ Params: { id: string } }>("/v1/fund/:id/liquidity", async (req) => {
     const r = await db.query(
       `SELECT kind, lamports_in, tokens_in, lp_locked, lock_nft, signature, status, note, created_at
@@ -174,10 +200,11 @@ export async function buildApp(env: Env, db: Db): Promise<FastifyInstance> {
   /** The newswire across everyone: latest headlines, odds and posts, newest first. */
   app.get("/v1/wire", async (_req, reply) => {
     const per = await Promise.all(PROFILES.map(async (p) => {
+      const share = (n: number) => Math.max(2, Math.ceil(n / PROFILES.length));
       const [n, m, x] = await Promise.all([
-        settled(news(p.keywords, 4), [], "news"),
-        settled(polymarket(p.polymarketQuery ?? p.name, 2), [], "polymarket"),
-        settled(p.xHandle ? posts(p.xHandle, 3) : Promise.resolve([]), [], "x"),
+        settled(news(p.keywords, share(30)), [], "news"),
+        settled(polymarket(p.polymarketQuery ?? p.name, share(12)), [], "polymarket"),
+        settled(p.xHandle ? posts(p.xHandle, share(20)) : Promise.resolve([]), [], "x"),
       ]);
       const who = { id: p.id, name: p.name, ticker: p.ticker };
       return {

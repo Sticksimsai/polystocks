@@ -1,14 +1,13 @@
 import { useEffect, useState } from "react";
 import { fetchLeaderboard, type LeaderRow } from "../api";
-import { Avatar, DemoNote, href, signedUsd, usd } from "../ui";
+import { Avatar, href, signedUsd, usd } from "../ui";
 
 export default function Leaderboard() {
   const [days, setDays] = useState(30);
   const [rows, setRows] = useState<LeaderRow[]>([]);
-  const [demo, setDemo] = useState(true);
 
   useEffect(() => {
-    fetchLeaderboard(days).then((r) => { setRows(r.data); setDemo(r.demo); });
+    fetchLeaderboard(days).then((r) => setRows(r.data));
   }, [days]);
 
   const max = Math.max(1, ...rows.map((r) => Math.abs(r.realisedPnlUsd)));
@@ -22,7 +21,6 @@ export default function Leaderboard() {
           <p className="muted" style={{ margin: 0 }}>Profit and loss from each person's treasury. Every profit buys their token back.</p>
         </div>
         <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
-          <DemoNote demo={demo} />
           <div className="seg" role="tablist" aria-label="Period">
             {[7, 30, 90].map((d) => <button key={d} role="tab" aria-selected={days === d} onClick={() => setDays(d)}>{d}D</button>)}
           </div>
@@ -36,6 +34,7 @@ export default function Leaderboard() {
               <th scope="col" style={{ width: "34%" }}>Profit / loss</th><th scope="col" className="r">Treasury</th><th scope="col" className="r">Trades</th>
             </tr></thead>
             <tbody>
+              {!rows.length && <tr><td colSpan={5} className="empty">No closed trades yet. Results appear here once the AI trader closes its first position.</td></tr>}
               {rows.map((r, i) => (
                 <tr key={r.id}>
                   <td className="mono muted">{i + 1}</td>

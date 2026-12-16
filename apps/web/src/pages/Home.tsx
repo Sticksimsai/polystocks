@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
-import { fetchSubjects, type Post, type SubjectRow, type Who, type Wire } from "../api";
+import { type Post, type Who, type Wire } from "../api";
 import { openStory } from "../Story";
-import { candles, stats } from "../demo";
-import Markets from "../Markets";
-import { PMCard } from "./Terminal";
+import FundFeature from "../FundFeature";
+import { FUND_ID, FUND_NAME, FUND_TICKER, useFund } from "../lib/fund";
+import { PMCard } from "../Signals";
 import { NewsLead, NewsRow } from "../News";
 import { BOOT } from "../Intro";
 import LiveLoop from "../LiveLoop";
@@ -14,35 +14,25 @@ import {
 } from "../ui";
 
 export default function Home() {
-  const [rows, setRows] = useState<SubjectRow[]>([]);
-  const [demo, setDemo] = useState(true);
   const wire = useWire();
-  const ref = useReveal<HTMLDivElement>([rows.length, !!wire.data]);
-
-  useEffect(() => {
-    let alive = true;
-    const load = () => fetchSubjects().then((s) => { if (alive) { setRows(s.data); setDemo(s.demo); } });
-    load();
-    const t = setInterval(load, 20_000);
-    return () => { alive = false; clearInterval(t); };
-  }, []);
-
+  const ref = useReveal<HTMLDivElement>([!!wire.data]);
   return (
     <div className="page" ref={ref}>
-      <Hero rows={rows} wire={wire.data} demo={demo} />
+      <Hero wire={wire.data} />
       <Marquee wire={wire.data} />
-      <Kpis rows={rows} wire={wire.data} />
-      <Markets rows={rows} wire={wire.data} demo={demo} featured />
+      <Kpis wire={wire.data} />
+      <FundFeature wire={wire.data} />
       <Trending wire={wire.data} />
       <How />
-      <LiveWire rows={rows} wire={wire} />
+      <LiveWire wire={wire} />
     </div>
   );
 }
 
 /* ============================== HERO ============================== */
 
-function Hero({ rows, wire }: { rows: SubjectRow[]; wire: Wire | null; demo: boolean }) {
+function Hero({ wire }: { wire: Wire | null }) {
+  const { fund } = useFund();
   const words = ["Trade", "the", "people", "moving", "markets"];
   return (
     <section className="hero" aria-labelledby="hero-h">
@@ -53,7 +43,7 @@ function Hero({ rows, wire }: { rows: SubjectRow[]; wire: Wire | null; demo: boo
         </h1>
         <p className="lead" style={{ animationDelay: `${BOOT + 0.55}s` }}>Every name gets one official token. Its treasury trades their news, long or short, and buys the token back with every win.</p>
         <div className="cta" style={{ animationDelay: `${BOOT + 0.7}s` }}>
-          <a className="btn btn-ink" href={href.section("markets")}>Explore markets <span className="arrow-i"><Icon name="right" size={16} /></span></a>
+          <a className="btn btn-ink" href={href.terminal(FUND_ID)}>{fund.status === "live" ? "Trade $ELON" : "See $ELON"} <span className="arrow-i"><Icon name="right" size={16} /></span></a>
           <a className="btn btn-ghost-ink" href={href.section("how")}>How it works</a>
         </div>
         <div className="proof" style={{ animation: "fadeUp .9s ease both", animationDelay: `${BOOT + 0.85}s` }}>
@@ -63,38 +53,30 @@ function Hero({ rows, wire }: { rows: SubjectRow[]; wire: Wire | null; demo: boo
         </div>
       </div>
 
-      <LiveLoop rows={rows} wire={wire} />
+      <LiveLoop people={[{ id: FUND_ID, name: FUND_NAME, ticker: FUND_TICKER }]} wire={wire} livePrice={fund.price?.usd ?? null} />
     </section>
   );
 }
 
 /* ============================== KPI BAND ============================== */
 
-export function Kpis({ rows, wire }: { rows: SubjectRow[]; wire: Wire | null }) {
-  const [extra, setExtra] = useState(0);
-  useEffect(() => {
-    const t = setInterval(() => setExtra((e) => +(e + 0.3 + Math.random() * 1.2).toFixed(2)), 3200);
-    return () => clearInterval(t);
-  }, []);
-  const tre = rows.reduce((s, r) => s + r.equityUsd, 0);
-  const bought = rows.reduce((s, r) => s + r.boughtBack24hSol, 0) + extra;
-  const vol = rows.reduce((s, r) => s + stats(r.id).vol24, 0);
+export function Kpis({ wire }: { wire: Wire | null }) {
+  const { fund, live } = useFund();
   const calls = wire?.news.filter((n) => n.call === "call").length ?? 0;
   const puts = wire?.news.filter((n) => n.call === "put").length ?? 0;
-  const items: [string, string, string, number[] | null, string?][] = [
-    ["Treasuries", compactUsd(tre), `${rows.length} people`, candles("kpi-t", 30, 3600).map((c) => c.close)],
-    ["24h volume", compactUsd(vol), "Preview until launch", candles("kpi-v", 30, 3600).map((c) => c.close)],
-    ["Bought back today", `${bought.toFixed(1)} SOL`, "100% burned", null, "tick"],
-    ["Headlines tracked", wire ? String(wire.news.length) : "—", wire ? `${calls} calls · ${puts} puts` : "Connecting…", null],
+  const items: [string, string, string][] = [
+    ["Treasury", fund.treasury ? compactUsd(fund.treasury.equityUsd) : "$0", live ? "Elon's fund, live" : "Fills from fees after launch"],
+    ["Pool liquidity", fund.pool ? compactUsd(fund.pool.liquidityUsd) : `$${fund.plannedSeedUsd ?? 500}`, live ? "Locked forever" : "Launch seed, locked forever"],
+    ["Bought back 24h", fund.buybacks24h ? `${fund.buybacks24h.sol.toFixed(2)} SOL` : "0 SOL", fund.buybacks24h ? `${fund.buybacks24h.count} buys · 100% burned` : "Starts at launch"],
+    ["Headlines tracked", wire ? String(wire.news.length) : "—", wire ? `${calls} calls · ${puts} puts` : "Connecting…"],
   ];
   return (
     <div className="kpis">
-      {items.map(([k, v, sub, sp, t]) => (
+      {items.map(([k, v, sub]) => (
         <div key={k} className="kpi">
           <div className="k">{k}</div>
-          <div className={`v num${t ? " tick-up" : ""}`} key={t ? v : undefined}>{v}</div>
+          <div className="v num">{v}</div>
           <div className="sub">{sub}</div>
-          {sp && <div className="kpi-sp"><Sparkline values={sp} width={140} height={34} /></div>}
           {k === "Headlines tracked" && wire && (
             <div className="kpi-bar"><span className="c" style={{ flex: calls || 0.01 }} /><span className="w" style={{ flex: Math.max(0.01, wire.news.length - calls - puts) }} /><span className="p" style={{ flex: puts || 0.01 }} /></div>
           )}
@@ -136,8 +118,8 @@ function How() {
 
 /* ============================== LIVE WIRE ============================== */
 
-function LiveWire({ rows, wire }: { rows: SubjectRow[]; wire: Live<Wire> }) {
-  const [who, setWho] = useState<string | null>(null);
+function LiveWire({ wire }: { wire: Live<Wire> }) {
+  const who: string | null = null;
   const now = useNow(10_000);
   const w = wire.data;
   const f = <T extends { person: Who }>(xs: T[]) => (who ? xs.filter((x) => x.person.id === who) : xs);
@@ -147,10 +129,6 @@ function LiveWire({ rows, wire }: { rows: SubjectRow[]; wire: Live<Wire> }) {
       <div className="section-title reveal">
         <div><div className="kicker-chip"><span className="dot" />Real-time</div><h2 id="wire-h">Live wire</h2><p>What every trader is reading right now: news, odds and posts.</p></div>
         <span className="pill pill-up"><span className="dot dot-live" />{w ? `Updated ${ago(w.at, now)}` : "Connecting…"}</span>
-      </div>
-      <div className="chips reveal" style={{ marginBottom: 16 }} role="group" aria-label="Filter by person">
-        <button aria-pressed={who === null} onClick={() => setWho(null)}>Everyone</button>
-        {rows.map((r) => <button key={r.id} aria-pressed={who === r.id} onClick={() => setWho(r.id)}>${r.ticker}</button>)}
       </div>
 
       {wire.failed && !w && <div className="card empty">Live feeds are reconnecting. Try again in a minute.</div>}

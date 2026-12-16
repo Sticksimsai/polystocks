@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { SubjectRow, Wire } from "./api";
-import { person } from "./demo";
+import type { Who, Wire } from "./api";
 import { Avatar, pct, price } from "./ui";
 
 /**
@@ -23,12 +22,12 @@ const FLOW = ["Fees", "Treasury", "Hyperliquid", "Buyback", "Burn"];
 const C = { long: "#00a888", short: "#e5484d", call: "#338ced", put: "#c56dd8", bb: "#d28e05", ink: "#0a0a0a" };
 const FALLBACK_OUTLETS = ["Reuters", "Bloomberg", "CNBC", "Financial Times", "The Verge"];
 
-export default function LiveLoop({ rows, wire }: { rows: SubjectRow[]; wire: Wire | null }) {
-  const people = rows.slice(0, 3);
+export default function LiveLoop({ people, wire, livePrice }: { people: Who[]; wire: Wire | null; livePrice: number | null }) {
   const [who, setWho] = useState(0);
   const cur = people[who % Math.max(1, people.length)];
-  const p = cur ? person(cur.id) : undefined;
-  const perp = p?.markets[0] ?? "BTC";
+  const perp = cur?.id === "elon" ? "TSLA" : "BTC";
+  const lpRef = useRef(livePrice);
+  lpRef.current = livePrice;
   const reduce = useMemo(() => matchMedia("(prefers-reduced-motion: reduce)").matches, []);
 
   const chartRef = useRef<HTMLCanvasElement>(null);
@@ -65,7 +64,7 @@ export default function LiveLoop({ rows, wire }: { rows: SubjectRow[]; wire: Wir
     ro.observe(chart); ro.observe(flow);
 
     // ---- simulation state ----
-    const base = p?.price ?? 0.02;
+    const base = livePrice ?? 0.0005;
     let lv = Math.log(base * 0.9), impulse = 0, total = 0;
     const samples: number[] = [];
     const step = () => {
@@ -211,7 +210,7 @@ export default function LiveLoop({ rows, wire }: { rows: SubjectRow[]; wire: Wir
       // dashed price line to a live tag on the right
       cx.setLineDash([2, 4]); cx.strokeStyle = "rgba(10,10,10,.35)"; cx.lineWidth = 1;
       cx.beginPath(); cx.moveTo(head[0] + 10, head[1]); cx.lineTo(cw - 84, head[1]); cx.stroke(); cx.setLineDash([]);
-      const tagTxt = price(Math.exp(vis[hi2] ?? vis[vis.length - 1]!));
+      const tagTxt = lpRef.current != null ? price(lpRef.current) : "$ELON";
       cx.font = "600 11.5px Inter, sans-serif";
       const tw = cx.measureText(tagTxt).width + 16;
       cx.fillStyle = "#0a0a0a"; cx.beginPath(); cx.roundRect(cw - tw - 4, head[1] - 11, tw, 22, 6); cx.fill();
@@ -230,8 +229,9 @@ export default function LiveLoop({ rows, wire }: { rows: SubjectRow[]; wire: Wir
       cx.globalAlpha = 1;
       // price tag at head
       const px = Math.exp(vis[vis.length - 1]!);
-      if (priceRef.current) priceRef.current.textContent = price(px);
-      if (changeRef.current) {
+      if (priceRef.current) priceRef.current.textContent = lpRef.current != null ? price(lpRef.current) : "Illustration";
+      if (changeRef.current && lpRef.current == null) changeRef.current.style.display = "none";
+      else if (changeRef.current) {
         const chg = (px / startOpen - 1) * 100;
         changeRef.current.textContent = pct(chg);
         changeRef.current.className = `loop-chg ${chg >= 0 ? "up" : "down"}`;
@@ -332,11 +332,13 @@ export default function LiveLoop({ rows, wire }: { rows: SubjectRow[]; wire: Wir
           <div style={{ fontWeight: 600 }}>${cur.ticker}</div>
           <div className="loop-sub">{cur.name}</div>
         </div>
-        <div className="loop-price"><span ref={priceRef} className="num">{price(p?.price ?? 0.02)}</span><span ref={changeRef} className="loop-chg up">+0.0%</span></div>
+        <div className="loop-price"><span ref={priceRef} className={`num${livePrice == null ? " illus" : ""}`}>{livePrice != null ? price(livePrice) : "Illustration"}</span><span ref={changeRef} className="loop-chg up">+0.0%</span></div>
         <span className="grow" />
-        <div className="loop-switch" role="tablist" aria-label="Choose a person">
-          {people.map((r, i) => <button key={r.id} role="tab" aria-selected={i === who} onClick={() => setWho(i)}>${r.ticker}</button>)}
-        </div>
+        {people.length > 1 ? (
+          <div className="loop-switch" role="tablist" aria-label="Choose a person">
+            {people.map((r, i) => <button key={r.id} role="tab" aria-selected={i === who} onClick={() => setWho(i)}>${r.ticker}</button>)}
+          </div>
+        ) : <span className="loop-illus">{livePrice != null ? "Live price · illustrated loop" : "How the loop works"}</span>}
       </div>
 
       <div className="loop-chart">
