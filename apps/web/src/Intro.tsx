@@ -1,3 +1,4 @@
+import { Logo } from "./ui";
 import { useEffect, useState } from "react";
 
 /** Show the intro once per browser session (and never with reduced motion). */
@@ -29,10 +30,7 @@ export default function Intro() {
   return (
     <div className={`intro${stage === "out" ? " out" : ""}`} aria-hidden="true">
       <div className="mark">
-        <svg width="46" height="46" viewBox="0 0 32 32">
-          <circle cx="16" cy="16" r="15" fill="#F4F4F2" />
-          <path className="draw" d="M8 20.5l5-5 3.6 2.9L24 11" stroke="#0A0A0A" strokeWidth="2.8" fill="none" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
+        <Logo size={52} animated />
         <span className="word">{"Polystocks".split("").map((c, i) => <span key={i} style={{ animationDelay: `${0.25 + i * 0.035}s` }}>{c}</span>)}</span>
       </div>
       <div className="bar" />
