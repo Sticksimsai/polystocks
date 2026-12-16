@@ -77,3 +77,4 @@ describe("parseYouTubeFeed", () => {
     expect(v[0]).toMatchObject({ id: "abc123", title: "Tesla & SpaceX: Musk's big week", channel: "Bloomberg Television", views: 1200, thumb: "https://i.ytimg.com/vi/abc123/hqdefault.jpg" });
   });
 });
+
