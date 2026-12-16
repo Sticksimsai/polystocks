@@ -44,7 +44,7 @@ function Hero({ rows, wire }: { rows: SubjectRow[]; wire: Wire | null; demo: boo
   return (
     <section className="hero" aria-labelledby="hero-h">
       <div>
-        <div className="kicker" style={{ animationDelay: `${BOOT + 0.05}s` }}><Logo size={34} invert /><strong>Polystocks</strong><span className="hide-xs">Attention markets</span></div>
+        <div className="kicker" style={{ animationDelay: `${BOOT + 0.05}s` }}><Logo size={34} invert /><strong>Popstocks</strong><span className="hide-xs">Attention markets</span></div>
         <h1 id="hero-h" aria-label={words.join(" ")}>
           {words.map((w, i) => <span key={w} className="w" aria-hidden="true" style={{ animationDelay: `${BOOT + 0.15 + i * 0.07}s` }}>{w}{i < words.length - 1 ? "\u00a0" : ""}</span>)}
         </h1>

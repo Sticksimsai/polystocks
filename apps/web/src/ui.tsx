@@ -160,10 +160,10 @@ export function Icon({ name, size = 18, label }: { name: string; size?: number; 
   );
 }
 
-const LOGO_P = "M425,405 L630,403 C730,403 805,480 805,585 C805,650 778,705 732,745 C715,680 660,637 592,637 C525,637 470,680 455,752 L535,752 L512,882 L347,948 Z M676,550 A76,76 0 1 0 524,550 A76,76 0 1 0 676,550 Z";
-const LOGO_ARC = "M568,367 C620,300 690,272 745,272 C845,272 922,360 922,470 C922,555 885,625 830,662 C852,600 858,520 834,458 C795,378 690,330 568,367 Z";
+export const LOGO_P = "M425,405 L630,403 C730,403 805,480 805,585 C805,650 778,705 732,745 C715,680 660,637 592,637 C525,637 470,680 455,752 L535,752 L512,882 L347,948 Z M676,550 A76,76 0 1 0 524,550 A76,76 0 1 0 676,550 Z";
+export const LOGO_ARC = "M568,367 C620,300 690,272 745,272 C845,272 922,360 922,470 C922,555 885,625 830,662 C852,600 858,520 834,458 C795,378 690,330 568,367 Z";
 
-/** The Polystocks mark: a P holding a person, broadcasting. `animated` loops the signal. */
+/** The Popstocks mark: a P holding a person, broadcasting. `animated` loops the signal. */
 export function Logo({ size = 30, invert = false, animated = false }: { size?: number; invert?: boolean; animated?: boolean }) {
   return (
     <svg className={"logo" + (animated ? " logo-live" : "")} width={size} height={size} viewBox="330 250 610 720"
@@ -173,7 +173,6 @@ export function Logo({ size = 30, invert = false, animated = false }: { size?: n
         {animated && <path className="logo-ripple r2" d={LOGO_ARC} />}
         <path className="logo-arc" d={LOGO_ARC} />
         <path className="logo-p" fillRule="evenodd" d={LOGO_P} />
-        {animated && <circle className="logo-dot" cx="600" cy="550" r="30" />}
       </g>
     </svg>
   );
@@ -202,7 +201,7 @@ export function TopBar({ route }: { route: Route }) {
   return (
     <header className="topbar">
       <div className="page">
-        <a className="brand" href={href.home}><Logo size={32} animated />Polystocks</a>
+        <a className="brand" href={href.home}><Logo size={32} animated />Popstocks</a>
         <nav className="nav" aria-label="Main">
           <a style={{ ["--d" as string]: ".05s" }} href={href.markets} aria-current={route.page === "markets" || route.page === "terminal" ? "page" : undefined}>Markets</a>
           <a style={{ ["--d" as string]: ".1s" }} href={href.section("wire")}>Live wire</a>
@@ -296,7 +295,7 @@ export function Footer() {
     <footer className="foot">
       <div className="foot-top">
         <div className="foot-brand">
-          <a className="brand" href={href.home}><Logo />Polystocks</a>
+          <a className="brand" href={href.home}><Logo />Popstocks</a>
           <p className="muted">Attention markets. One official token per person, backed by a treasury that trades their news.</p>
         </div>
         {cols.map(([h, links]) => (
@@ -307,8 +306,8 @@ export function Footer() {
         ))}
       </div>
       <div className="foot-legal">
-        <span>© {new Date().getFullYear()} Polystocks</span>
-        <span>Tokens are not shares and give no claim on any person or company. Nobody named here endorses or is affiliated with Polystocks. Trading is risky; only use money you can afford to lose.</span>
+        <span>© {new Date().getFullYear()} Popstocks</span>
+        <span>Tokens are not shares and give no claim on any person or company. Nobody named here endorses or is affiliated with Popstocks. Trading is risky; only use money you can afford to lose.</span>
       </div>
     </footer>
   );

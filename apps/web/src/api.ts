@@ -1,4 +1,4 @@
-// Client for the Polystocks API, with a demo fallback so the site is
+// Client for the Popstocks API, with a demo fallback so the site is
 // presentable before the first token launches. Anything shown from the
 // fallback is labelled as demo data in the UI.
 

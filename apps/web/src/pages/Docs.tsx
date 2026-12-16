@@ -43,10 +43,10 @@ const PAGES: Page[] = [
   /* ---------- Getting started ---------- */
   {
     slug: "introduction", group: "Getting started", title: "Introduction",
-    lead: "Polystocks is an attention market. Each well-known person gets one official token, and that token is backed by a treasury that trades the person's news.",
+    lead: "Popstocks is an attention market. Each well-known person gets one official token, and that token is backed by a treasury that trades the person's news.",
     body: () => <>
       <p>Memecoins about famous people usually follow the same arc: a spike in attention, a rush of copycat tokens, then a slow bleed once the news cycle moves on. Nothing holds value in place except hype.</p>
-      <p>Polystocks changes the shape of that arc. Every person gets <b>one official token</b>, launched by the platform itself. Every trade of that token pays a fee, and 80% of the fee goes into a <b>treasury</b> run by an AI trader. The trader watches the person's headlines, prediction markets and posts, and takes long or short positions on related markets. When a trade makes money, the profit is used to <b>buy the token back and burn it</b>.</p>
+      <p>Popstocks changes the shape of that arc. Every person gets <b>one official token</b>, launched by the platform itself. Every trade of that token pays a fee, and 80% of the fee goes into a <b>treasury</b> run by an AI trader. The trader watches the person's headlines, prediction markets and posts, and takes long or short positions on related markets. When a trade makes money, the profit is used to <b>buy the token back and burn it</b>.</p>
       <Note kind="tip" title="The short version">You trade attention. The treasury trades the news behind that attention. Its wins flow back into the token as constant buybacks.</Note>
       <H2>Why it works differently</H2>
       <ul>
@@ -92,7 +92,7 @@ const PAGES: Page[] = [
     lead: "Buying your first attention token takes a Solana wallet, a little SOL and about two minutes.",
     body: () => <>
       <Steps items={[
-        ["Get a Solana wallet", <>Phantom, Solflare and Backpack all work. Write down your recovery phrase and never share it. Polystocks will never ask for it.</>],
+        ["Get a Solana wallet", <>Phantom, Solflare and Backpack all work. Write down your recovery phrase and never share it. Popstocks will never ask for it.</>],
         ["Add SOL", <>Buy SOL on an exchange and send it to your wallet address. Keep a little extra for network fees (a few cents per trade).</>],
         ["Find a person", <>Open <a href={href.markets}>Markets</a>, filter by category or search by name or ticker. Only official tokens are listed.</>],
         ["Check the page", <>Look at recent news, the AI trader's log, the treasury and the bonding curve before you buy. The <b>Overview</b> tab sums it up.</>],
@@ -139,7 +139,7 @@ const PAGES: Page[] = [
     slug: "tokens", group: "Tokens", title: "One token per person",
     lead: "Each person has exactly one official token, and only the platform can launch it.",
     body: () => <>
-      <p>On open launchpads, a famous name can have hundreds of tokens within an hour. Buyers can't tell which one matters, liquidity is split, and most of them go to zero. Polystocks avoids this by design.</p>
+      <p>On open launchpads, a famous name can have hundreds of tokens within an hour. Buyers can't tell which one matters, liquidity is split, and most of them go to zero. Popstocks avoids this by design.</p>
       <H2>Why copies don't matter</H2>
       <p>A copycat can reuse a name, a ticker or a photo. It can't reuse the <b>treasury</b>. Fees are claimed per pool from the platform's own LaunchLab configuration, so only trading in the official token funds the official treasury. A copy has no AI trader, no buybacks and no burns behind it.</p>
       <H2>Token facts</H2>
@@ -153,7 +153,7 @@ const PAGES: Page[] = [
       ]} />
       <H2>Who gets a token</H2>
       <p>People are added by the platform, starting with figures whose news reliably moves liquid markets: tech founders, politicians, artists and creators. Each listing defines the keywords used to search for news, the Polymarket query and the markets the treasury is allowed to trade.</p>
-      <Note kind="warn" title="No affiliation">Listing a person does not mean they endorse, own or are connected to their token or to Polystocks. Tokens give no claim on the person or any company.</Note>
+      <Note kind="warn" title="No affiliation">Listing a person does not mean they endorse, own or are connected to their token or to Popstocks. Tokens give no claim on the person or any company.</Note>
     </>,
   },
   {
@@ -505,7 +505,7 @@ const PAGES: Page[] = [
     lead: "Short answers to common questions.",
     body: () => <>
       {([
-        ["Is the person involved?", "No. Listing a person doesn't mean they endorse or are connected to their token or to Polystocks."],
+        ["Is the person involved?", "No. Listing a person doesn't mean they endorse or are connected to their token or to Popstocks."],
         ["Can I launch a token for someone?", "No. Only the platform launches tokens, one per person, so there's never a question about which one is real."],
         ["Does the treasury only make money on good news?", "No. It can go short, so bad news can be profitable too. That's the point: attention in either direction can feed the token."],
         ["What happens if the treasury loses money?", "Its losses are capped per trade and per day. Buybacks slow because there are fewer profits to recycle. The drip keeps running from fees already in the buffer."],
@@ -535,7 +535,7 @@ export default function Docs({ slug }: { slug: string }) {
   const body = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    document.title = `${page.title} · Polystocks Docs`;
+    document.title = `${page.title} · Popstocks Docs`;
     setOpen(false);
     const hs = [...(body.current?.querySelectorAll("h2[id]") ?? [])] as HTMLElement[];
     setToc(hs.map((h) => ({ id: h.id, t: h.textContent?.replace(/^#/, "") ?? "" })));
@@ -556,7 +556,7 @@ export default function Docs({ slug }: { slug: string }) {
   return (
     <div className="docs">
       <aside className={`docs-nav${open ? " open" : ""}`} aria-label="Docs">
-        <a className="docs-brand" href={href.docs()}><Logo size={24} /><b>Polystocks</b><span>Docs</span></a>
+        <a className="docs-brand" href={href.docs()}><Logo size={24} /><b>Popstocks</b><span>Docs</span></a>
         <label className="docs-search">
           <Icon name="search" size={15} />
           <span className="sr">Search docs</span>
