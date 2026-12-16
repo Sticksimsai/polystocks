@@ -6,8 +6,7 @@ import { useSignals } from "../hooks";
 import { NewsLead, NewsRow } from "../News";
 import { openStory } from "../Story";
 import {
-  Avatar, DemoNote, Icon, ago, compact, compactUsd, href, pct, price, signedUsd, sol, usd, useCountdown, useNow,
-} from "../ui";
+  Avatar, DemoNote, Icon, ago, compact, compactUsd, href, pct, price, signedUsd, sol, usd, useCountdown, useNow, odds } from "../ui";
 
 type Tab = "overview" | "ai" | "news" | "odds" | "posts" | "tape" | "buybacks" | "holders";
 type Range = "5m" | "15m" | "1H" | "4H" | "1D" | "1W";
@@ -217,7 +216,7 @@ export default function Terminal({ id }: { id: string }) {
               <a className="topodds" href={s.markets[0].url} target="_blank" rel="noreferrer" onClick={(e) => { if (e.metaKey || e.ctrlKey) return; e.preventDefault(); openStory({ kind: "market", item: s.markets[0]!, who: s.person, more: s.markets }); }}>
                 <span className="muted sm">Top Polymarket market</span>
                 <span className="clamp2" style={{ fontWeight: 500, fontSize: 14 }}>{s.markets[0].question}</span>
-                <span className="odds-pill num">{s.markets[0].outcomes[0]?.name} {Math.round((s.markets[0].outcomes[0]?.prob ?? 0) * 100)}%</span>
+                <span className="odds-pill num">{s.markets[0].outcomes[0]?.name} {odds(s.markets[0].outcomes[0]?.prob ?? 0)}%</span>
               </a>
             )}
           </section>
@@ -433,21 +432,21 @@ export function PMCard({ m, who, person, more }: { m: NonNullable<S>["markets"][
       <div className="pm-h">
         {m.image ? <img className="pm-img" src={m.image} alt="" loading="lazy" referrerPolicy="no-referrer" onError={(e) => { (e.target as HTMLImageElement).style.display = "none"; }} /> : null}
         <span className="pm-q clamp2">{m.question}</span>
-        {binary && <span className="pm-ring" style={{ ["--p" as string]: yes }}><b className="num">{Math.round(yes * 100)}%</b><small>chance</small></span>}
+        {binary && <span className="pm-ring" style={{ ["--p" as string]: yes }}><b className="num">{odds(yes)}%</b><small>chance</small></span>}
       </div>
       {binary ? (
         <div className="pm-yn">
-          <span className="y">Yes {Math.round(yes * 100)}¢</span>
-          <span className="n">No {Math.round((1 - yes) * 100)}¢</span>
+          <span className="y">Yes {odds(yes)}¢</span>
+          <span className="n">No {odds(1 - yes)}¢</span>
         </div>
       ) : (
         <div className="pm-outs">
           {top.map((o) => (
-            <div key={o.name} className="pm-o" style={{ ["--w" as string]: `${Math.max(2, o.prob * 100)}%` }}><span className="clamp1">{o.name}</span><b className="num">{o.prob < 0.01 ? "<1" : Math.round(o.prob * 100)}%</b></div>
+            <div key={o.name} className="pm-o" style={{ ["--w" as string]: `${Math.max(2, o.prob * 100)}%` }}><span className="clamp1">{o.name}</span><b className="num">{odds(o.prob)}%</b></div>
           ))}
         </div>
       )}
-      <div className="pm-f muted sm">{who && <span>{who} · </span>}<span className="num">{compactUsd(m.volumeUsd)} vol</span>{m.endDate && <span> · ends {new Date(m.endDate).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}</span>}</div>
+      <div className="pm-f muted sm">{who && <span>{who} · </span>}<span className="num">{compactUsd(m.volumeUsd)} vol</span>{m.endDate && <span> · ends {new Date(m.endDate).toLocaleDateString("en-GB", { day: "numeric", month: "short", ...(new Date(m.endDate).getFullYear() !== new Date().getFullYear() ? { year: "numeric" } : {}) })}</span>}</div>
     </a>
   );
 }

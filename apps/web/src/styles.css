@@ -980,7 +980,7 @@ a.chip:hover { color: var(--text); border-color: var(--c-line2); }
 /* ---------- Story pop-up (news, calls, posts) ---------- */
 .sm-backdrop { position: fixed; inset: 0; z-index: 90; background: rgba(0,0,0,.62); backdrop-filter: blur(10px) saturate(120%); -webkit-backdrop-filter: blur(10px) saturate(120%);
   display: grid; place-items: center; padding: 24px; animation: smFade .25s ease-out; }
-.sm { position: relative; width: min(680px, 100%); max-height: min(88vh, 920px); display: flex; flex-direction: column; overflow: hidden; outline: none;
+.smodal { position: relative; width: min(680px, 100%); max-height: min(88vh, 920px); display: flex; flex-direction: column; overflow: hidden; outline: none;
   background: var(--card); border: 1px solid var(--line-2); border-radius: 22px; box-shadow: 0 40px 120px -30px rgba(0,0,0,.9), 0 0 0 1px rgba(255,255,255,.03) inset;
   animation: smIn .42s cubic-bezier(.22,1,.36,1); }
 .sm-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px 12px 18px; border-bottom: 1px solid var(--line); background: rgba(18,18,18,.92); position: relative; z-index: 2; }
@@ -1052,11 +1052,13 @@ a.chip:hover { color: var(--text); border-color: var(--c-line2); }
 @keyframes smBar { from { transform: scaleX(0); } }
 @media (max-width: 640px) {
   .sm-backdrop { place-items: end stretch; padding: 0; }
-  .sm { width: 100%; max-height: 92vh; border-radius: 22px 22px 0 0; animation: smUp .4s cubic-bezier(.22,1,.36,1); }
+  .smodal { width: 100%; max-height: 92vh; border-radius: 22px 22px 0 0; animation: smUp .4s cubic-bezier(.22,1,.36,1); }
   .sm-pad { padding: 16px 18px 6px; } .sm-h { font-size: 22px; } .sm-src { padding: 12px 18px 22px; }
   .sm-kind { display: none; }
   .sm-token { flex-wrap: wrap; } .sm-trade.btn { margin-left: 0; width: 100%; }
   .sm-stats b { font-size: 15px; }
 }
 @keyframes smUp { from { transform: translateY(100%); } }
-@media (prefers-reduced-motion: reduce) { .sm, .sm-backdrop, .sm-ob::before { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .smodal, .sm-backdrop, .sm-ob::before { animation: none; } }
+
+.pm-f { display: flex; flex-wrap: wrap; gap: 0 4px; align-items: center; }

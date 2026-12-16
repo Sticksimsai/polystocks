@@ -1,7 +1,7 @@
 import { useEffect, useRef, useSyncExternalStore } from "react";
 import type { Headline, PMarket, Post, Who } from "./api";
 import { Favicon, Tag, Thumb } from "./News";
-import { Avatar, Icon, Logo, ago, compactUsd, href } from "./ui";
+import { Avatar, Icon, Logo, ago, compactUsd, href, odds } from "./ui";
 
 /* ------------------------------------------------------------------ *
  * One pop-up for everything on the wire: news stories, Polymarket
@@ -79,7 +79,7 @@ export function StoryModal() {
 
   return (
     <div className="sm-backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget) closeStory(); }}>
-      <div className="sm" role="dialog" aria-modal="true" aria-label={label} tabIndex={-1} ref={box}>
+      <div className="smodal" role="dialog" aria-modal="true" aria-label={label} tabIndex={-1} ref={box}>
         <header className="sm-top">
           <span className="sm-brand"><Logo size={20} /><b>Popstocks</b><span className="sm-kind"><Icon name={ic} size={12} />{label}</span></span>
           <button type="button" className="sm-x" onClick={closeStory} aria-label="Close"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M6 6l12 12M18 6L6 18" /></svg></button>
@@ -176,16 +176,16 @@ function MarketView({ s, who }: { s: Extract<Story, { kind: "market" }>; who?: W
 
         {binary ? (
           <div className="sm-yn">
-            <div className="sm-ring" style={{ ["--p" as string]: yes }}><b className="num">{Math.round(yes * 100)}%</b><small>chance</small></div>
+            <div className="sm-ring" style={{ ["--p" as string]: yes }}><b className="num">{odds(yes)}%</b><small>chance</small></div>
             <div className="sm-yn-b">
-              <div className="sm-ob y" style={{ ["--w" as string]: `${yes * 100}%` }}><span>Yes</span><b className="num">{Math.round(yes * 100)}¢</b></div>
-              <div className="sm-ob n" style={{ ["--w" as string]: `${(1 - yes) * 100}%` }}><span>No</span><b className="num">{Math.round((1 - yes) * 100)}¢</b></div>
+              <div className="sm-ob y" style={{ ["--w" as string]: `${yes * 100}%` }}><span>Yes</span><b className="num">{odds(yes)}¢</b></div>
+              <div className="sm-ob n" style={{ ["--w" as string]: `${(1 - yes) * 100}%` }}><span>No</span><b className="num">{odds(1 - yes)}¢</b></div>
             </div>
           </div>
         ) : (
           <div className="sm-outs">
             {m.outcomes.slice(0, 8).map((o) => (
-              <div key={o.name} className={`sm-ob${o === lead ? " lead" : ""}`} style={{ ["--w" as string]: `${Math.max(1.5, o.prob * 100)}%` }}><span className="clamp1">{o.name}</span><b className="num">{o.prob < 0.01 ? "<1" : Math.round(o.prob * 100)}%</b></div>
+              <div key={o.name} className={`sm-ob${o === lead ? " lead" : ""}`} style={{ ["--w" as string]: `${Math.max(1.5, o.prob * 100)}%` }}><span className="clamp1">{o.name}</span><b className="num">{odds(o.prob)}%</b></div>
             ))}
           </div>
         )}
@@ -198,7 +198,7 @@ function MarketView({ s, who }: { s: Extract<Story, { kind: "market" }>; who?: W
 
         <div className="sm-read watch">
           <div className="sm-read-h"><span className="sm-read-k">AI desk</span><span className="cp watch">ODDS</span></div>
-          <b>{binary ? `Market says ${Math.round(yes * 100)}% yes` : `Favourite: ${lead?.name} at ${Math.round((lead?.prob ?? 0) * 100)}%`}</b>
+          <b>{binary ? `Market says ${odds(yes)}% yes` : `Favourite: ${lead?.name} at ${odds(lead?.prob ?? 0)}%`}</b>
           <p>The AI desk reads prediction-market odds alongside the news. Sharp moves in calls like this one feed into how the treasury positions around {who?.name ?? "this name"}.</p>
         </div>
 
@@ -214,7 +214,7 @@ function MarketView({ s, who }: { s: Extract<Story, { kind: "market" }>; who?: W
                   <li key={i} {...storyProps(() => ({ ...s, item: x }))}>
                     {x.image ? <img className="sm-more-img sq" src={x.image} alt="" referrerPolicy="no-referrer" /> : <span className="sm-more-img sq" />}
                     <div><div className="hl clamp2">{x.question}</div><div className="nmeta">{compactUsd(x.volumeUsd)} vol</div></div>
-                    <span className="odds-pill num">{p ? `${Math.round(p.prob * 100)}%` : "—"}</span>
+                    <span className="odds-pill num">{p ? `${odds(p.prob)}%` : "—"}</span>
                   </li>
                 );
               })}

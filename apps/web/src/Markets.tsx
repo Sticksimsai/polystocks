@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import type { SubjectRow, Wire } from "./api";
 import { CATEGORIES, candles, person, stats, type Category } from "./demo";
-import { Avatar, DemoNote, Icon, Sparkline, compactUsd, href, pct, price, sol } from "./ui";
+import { Avatar, DemoNote, Icon, Sparkline, compactUsd, href, pct, price, sol, odds } from "./ui";
 
 type Filter = "all" | "trending" | "watch" | Category;
 type Sort = "trending" | "volume" | "mcap" | "change" | "treasury";
@@ -160,7 +160,7 @@ function MarketCard({ r, wire, i }: { r: SubjectRow; wire: Wire | null; i: numbe
           <a href={pm.url} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()} className="mk-line">
             <span className="pmtag">PM</span>
             <span className="clamp1">{pm.question}</span>
-            <b className="num">{Math.round((pm.outcomes[0]?.prob ?? 0) * 100)}%</b>
+            <b className="num">{odds(pm.outcomes[0]?.prob ?? 0)}%</b>
           </a>
         )}
       </div>

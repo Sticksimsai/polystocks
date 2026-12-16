@@ -54,6 +54,8 @@ export const usd = (n: number, digits = 0) =>
   (n < 0 ? "−$" : "$") + Math.abs(n).toLocaleString("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits });
 export const compactUsd = (n: number) => "$" + Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 2 }).format(n);
 export const signedUsd = (n: number) => (n >= 0 ? "+" : "") + usd(n);
+/** Odds as Polymarket shows them: "<1" and ">99" instead of a misleading 0 or 100. */
+export const odds = (p: number) => (p < 0.01 ? "<1" : p > 0.99 ? ">99" : String(Math.round(p * 100)));
 export const pct = (n: number) => `${n >= 0 ? "+" : "−"}${Math.abs(n).toFixed(1)}%`;
 export const price = (n: number) => "$" + (n < 1 ? n.toFixed(n < 0.01 ? 5 : 4) : n.toFixed(2));
 export const sol = (n: number) => `${n.toLocaleString("en-US", { maximumFractionDigits: 2 })} SOL`;
