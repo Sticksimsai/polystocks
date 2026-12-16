@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { Headline, Who } from "./api";
-import { Avatar, Icon, ago } from "./ui";
+import { Avatar, ago } from "./ui";
 
 /** Call / put / watch tag. */
 export function Tag({ c, short }: { c?: string; short?: boolean }) {
@@ -17,14 +17,15 @@ export function Favicon({ domain, source, size = 16 }: { domain?: string | null;
 }
 
 /** Article image with a branded fallback when there's no image or it fails. */
-export function Thumb({ src, who, className, title }: { src?: string | null; who?: Who; className: string; title: string }) {
+export function Thumb({ src, who, className, title, source }: { src?: string | null; who?: Who; className: string; title: string; source?: string }) {
   const [bad, setBad] = useState(false);
   const [loaded, setLoaded] = useState(false);
   if (!src || bad) {
     return (
-      <div className={`${className} thumb-fb`} aria-hidden="true">
-        {who ? <Avatar id={who.id} name={who.name} size={34} /> : <Icon name="news" size={20} />}
-        <span>{title.split(/\s+/).slice(0, 4).join(" ")}</span>
+      <div className={`${className} thumb-fb`} aria-hidden="true" data-k={(who?.id ?? title).length % 4}>
+        <span className="fb-q">“</span>
+        <span className="fb-src">{source ?? ""}</span>
+        {who && <span className="fb-who"><Avatar id={who.id} name={who.name} size={22} />${who.ticker}</span>}
       </div>
     );
   }
@@ -40,7 +41,7 @@ export function NewsLead({ n, who, now }: { n: Headline; who?: Who; now: number 
   return (
     <a className="nlead" href={n.url} target="_blank" rel="noreferrer">
       <div className="nlead-media">
-        <Thumb src={n.image} who={who} className="nimg" title={n.title} />
+        <Thumb src={n.image} who={who} className="nimg" title={n.title} source={n.source} />
         <div className="nlead-tags">
           {n.breaking && <span className="brk-chip"><span className="dot" />BREAKING</span>}
           <Tag c={n.call} />
@@ -64,7 +65,7 @@ export function NewsRow({ n, who, now }: { n: Headline; who?: Who; now: number }
         <div className="hl clamp3">{n.title}</div>
         <div className="nrow2-f"><Tag c={n.call} short />{who && <span className="tk"><Avatar id={who.id} name={who.name} size={14} />${who.ticker}</span>}</div>
       </div>
-      <Thumb src={n.image} who={who} className="nthumb" title={n.title} />
+      <Thumb src={n.image} who={who} className="nthumb" title={n.title} source={n.source} />
     </a>
   );
 }

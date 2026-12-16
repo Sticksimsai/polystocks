@@ -165,12 +165,19 @@ export async function news(keywords: string[], limit = 12): Promise<Headline[]> 
   }
   for (const h of bl) if (!out.has(normTitle(h.title))) out.set(normTitle(h.title), h);
   const now = Date.now();
-  return [...out.values()]
+  const all = [...out.values()]
     .filter((h) => now - Date.parse(h.publishedAt) < 3 * 86_400_000)
     // Drop social posts that come through as "articles" (whole post as the title).
     .filter((h) => h.title.length <= 200 && !/^(facebook|instagram|tiktok|youtube)$/i.test(h.source))
+    .sort((a, b) => b.publishedAt.localeCompare(a.publishedAt));
+  // Keep the feed visual: up to 60% of the slots go to the newest stories that
+  // have a picture, the rest to the newest without; then back into time order.
+  const withImg = all.filter((h) => h.image).slice(0, Math.ceil(limit * 0.6));
+  const rest = all.filter((h) => !h.image).slice(0, limit - withImg.length);
+  const picked = [...withImg, ...rest];
+  if (picked.length < limit) picked.push(...all.filter((h) => !picked.includes(h)).slice(0, limit - picked.length));
+  return picked
     .sort((a, b) => b.publishedAt.localeCompare(a.publishedAt))
-    .slice(0, limit)
     .map((h) => ({ ...h, breaking: now - Date.parse(h.publishedAt) < 90 * 60_000 }));
 }
 
