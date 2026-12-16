@@ -23,8 +23,16 @@ export const PROFILES: Profile[] = [
 ];
 
 export type Call = "call" | "put" | "watch";
-export interface Headline { title: string; source: string; url: string; publishedAt: string; call: Call; score: number; breaking: boolean }
-export interface Market { question: string; outcomes: { name: string; prob: number }[]; volumeUsd: number; volume24hUsd: number; url: string; endDate: string | null }
+export interface Headline {
+  title: string; source: string; url: string; publishedAt: string; call: Call; score: number; breaking: boolean;
+  /** Article thumbnail (Bing News), when there is one. */
+  image?: string | null;
+  /** One-line standfirst, when there is one. */
+  summary?: string | null;
+  /** Publisher domain, for the favicon. */
+  domain?: string | null;
+}
+export interface Market { question: string; outcomes: { name: string; prob: number }[]; volumeUsd: number; volume24hUsd: number; url: string; endDate: string | null; image?: string | null }
 export interface Post { id: string; text: string; author: string; handle: string; avatar: string | null; url: string; createdAt: string; likes: number; reposts: number }
 
 const UA = { "user-agent": "polystocks-signals/1.0 (+https://github.com/Sticksimsai/polystocks)" };
@@ -83,9 +91,9 @@ export function parseRss(xml: string, limit: number): Headline[] {
   });
 }
 
-export function news(keywords: string[], limit = 12): Promise<Headline[]> {
+function googleNews(keywords: string[], limit: number): Promise<Headline[]> {
   const q = keywords.map((k) => `"${k}"`).join(" OR ");
-  return cached(`news:${q}`, 3 * 60_000, async () => {
+  return cached(`gnews:${q}`, 3 * 60_000, async () => {
     const url = `https://news.google.com/rss/search?q=${encodeURIComponent(q)}+when:2d&hl=en-GB&gl=GB&ceid=GB:en`;
     const res = await fetch(url, { headers: UA, signal: AbortSignal.timeout(8000) });
     if (!res.ok) throw new Error(`news ${res.status}`);
@@ -95,13 +103,79 @@ export function news(keywords: string[], limit = 12): Promise<Headline[]> {
       .filter((h) => { const k = h.title.toLowerCase().slice(0, 70); if (seen.has(k)) return false; seen.add(k); return true; })
       .sort((a, b) => b.publishedAt.localeCompare(a.publishedAt))
       .slice(0, limit);
-  }).then((list) => list.map((h) => ({ ...h, breaking: Date.now() - Date.parse(h.publishedAt) < 90 * 60_000 })));
+  });
+}
+
+const decodeXml = (s: string) =>
+  s.replace(/^<!\[CDATA\[|\]\]>$/g, "").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&apos;/g, "'").trim();
+
+/** Bing News RSS: same kind of headlines, plus a thumbnail, a standfirst and the publisher's own link. */
+export function parseBingRss(xml: string, limit: number): Headline[] {
+  const tag = (s: string, name: string) => decodeXml(s.match(new RegExp(`<${name}[^>]*>([\\s\\S]*?)</${name}>`))?.[1] ?? "");
+  return xml.split("<item>").slice(1, limit + 1).map((it) => {
+    const title = tag(it, "title");
+    const link = tag(it, "link");
+    let url = link;
+    try { url = new URL(link).searchParams.get("url") ?? link; } catch { /* keep the bing link */ }
+    let domain: string | null = null;
+    try { domain = new URL(url).hostname.replace(/^www\./, ""); } catch { /* none */ }
+    const source = tag(it, "News:Source").replace(/ on MSN$/, "");
+    const img = tag(it, "News:Image");
+    const pub = tag(it, "pubDate");
+    const publishedAt = pub ? new Date(pub).toISOString() : new Date().toISOString();
+    const { call, score } = sentiment(title);
+    return {
+      title, source, url, publishedAt, call, score, breaking: false, domain,
+      image: img ? `${img.replace(/^http:/, "https:")}&w=640&h=360&c=14` : null,
+      summary: tag(it, "description") || null,
+    };
+  });
+}
+
+function bingNews(keywords: string[], limit: number): Promise<Headline[]> {
+  const q = keywords.map((k) => `"${k}"`).join(" OR ");
+  return cached(`bnews:${q}`, 3 * 60_000, async () => {
+    const res = await fetch(`https://www.bing.com/news/search?q=${encodeURIComponent(q)}&format=rss&qft=sortbydate%3d%221%22`, {
+      headers: UA, signal: AbortSignal.timeout(8000),
+    });
+    if (!res.ok) throw new Error(`bing ${res.status}`);
+    return parseBingRss(await res.text(), limit);
+  });
+}
+
+const normTitle = (t: string) => t.toLowerCase().replace(/[^a-z0-9 ]/g, "").replace(/\s+/g, " ").slice(0, 60);
+
+/**
+ * Headlines from Google News and Bing News, merged and de-duplicated.
+ * Bing brings images and standfirsts; a Google story that matches a Bing
+ * one by title borrows its image. Either source can fail on its own.
+ */
+export async function news(keywords: string[], limit = 12): Promise<Headline[]> {
+  const [g, b] = await Promise.allSettled([googleNews(keywords, 40), bingNews(keywords, 30)]);
+  const gl = g.status === "fulfilled" ? g.value : [];
+  const bl = b.status === "fulfilled" ? b.value : [];
+  if (!gl.length && !bl.length) throw new Error(g.status === "rejected" ? String(g.reason) : "no news");
+  const byTitle = new Map(bl.map((h) => [normTitle(h.title), h]));
+  const out = new Map<string, Headline>();
+  for (const h of gl) {
+    const k = normTitle(h.title);
+    const m = byTitle.get(k);
+    out.set(k, m ? { ...h, image: m.image, summary: m.summary, domain: m.domain } : h);
+  }
+  for (const h of bl) if (!out.has(normTitle(h.title))) out.set(normTitle(h.title), h);
+  const now = Date.now();
+  return [...out.values()]
+    .filter((h) => now - Date.parse(h.publishedAt) < 3 * 86_400_000)
+    .sort((a, b) => b.publishedAt.localeCompare(a.publishedAt))
+    .slice(0, limit)
+    .map((h) => ({ ...h, breaking: now - Date.parse(h.publishedAt) < 90 * 60_000 }));
 }
 
 // ---------------- Polymarket (public search, read-only) ----------------
 
 interface GammaEvent {
-  title: string; slug: string; volume?: number; volume24hr?: number; endDate?: string; closed?: boolean; active?: boolean;
+  title: string; slug: string; image?: string; icon?: string; volume?: number; volume24hr?: number; endDate?: string; closed?: boolean; active?: boolean;
   markets?: { question: string; groupItemTitle?: string; outcomes: string; outcomePrices: string; closed?: boolean; active?: boolean; volume?: string }[];
 }
 
@@ -128,7 +202,7 @@ export function polymarket(query: string, limit = 6): Promise<Market[]> {
       }
       out.push({
         question: e.title, outcomes, volumeUsd: Number(e.volume ?? 0), volume24hUsd: Number(e.volume24hr ?? 0),
-        url: `https://polymarket.com/event/${e.slug}`, endDate: e.endDate ?? null,
+        url: `https://polymarket.com/event/${e.slug}`, endDate: e.endDate ?? null, image: e.image ?? e.icon ?? null,
       });
     }
     return out.sort((a, b) => b.volume24hUsd - a.volume24hUsd || b.volumeUsd - a.volumeUsd).slice(0, limit);

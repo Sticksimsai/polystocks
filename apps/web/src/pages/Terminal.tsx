@@ -3,6 +3,7 @@ import { fetchBuybacks, fetchSubject, fetchTrades, type Buyback, type SubjectDet
 import Chart, { type ChartMode } from "../Chart";
 import { SUPPLY, candles as makeCandles, holders as makeHolders, person, rng, stats as makeStats, swap, swaps as makeSwaps, type Swap } from "../demo";
 import { useSignals } from "../hooks";
+import { NewsLead, NewsRow } from "../News";
 import {
   Avatar, DemoNote, Icon, ago, compact, compactUsd, href, pct, price, signedUsd, sol, usd, useCountdown, useNow,
 } from "../ui";
@@ -398,21 +399,15 @@ export function CallTag({ c }: { c?: string }) {
 function NewsList({ s, loading, now }: { s: S; loading: boolean; now: number }) {
   if (!s) return loading ? <Loading /> : <div className="empty">News is reconnecting.</div>;
   if (!s.news.length) return <div className="empty">No headlines in the last two days.</div>;
+  const [lead, ...rest] = s.news;
+  const who = { id: s.person.id, name: s.person.name, ticker: s.person.ticker };
   return (
-    <ul className="list">
-      {s.news.map((n, i) => (
-        <li key={i}>
-          <a href={n.url} target="_blank" rel="noreferrer" className="nrow">
-            <CallTag c={n.call} />
-            <span className="nbody">
-              <span className="hl">{n.title}</span>
-              <span className="muted sm">{n.source} · {ago(n.publishedAt, now)}{n.breaking && <b className="brk">BREAKING</b>}</span>
-            </span>
-            <Icon name="ext" size={14} />
-          </a>
-        </li>
-      ))}
-    </ul>
+    <div className="newsgrid">
+      <div className="newsgrid-lead"><NewsLead n={lead!} who={who} now={now} /></div>
+      <ul className="list newsgrid-list">
+        {rest.map((n, i) => <li key={i}><NewsRow n={n} who={who} now={now} /></li>)}
+      </ul>
+    </div>
   );
 }
 
@@ -433,6 +428,7 @@ export function PMCard({ m, who }: { m: NonNullable<S>["markets"][number]; who?:
   return (
     <a className="pm" href={m.url} target="_blank" rel="noreferrer">
       <div className="pm-h">
+        {m.image ? <img className="pm-img" src={m.image} alt="" loading="lazy" referrerPolicy="no-referrer" onError={(e) => { (e.target as HTMLImageElement).style.display = "none"; }} /> : null}
         <span className="pm-q clamp2">{m.question}</span>
         {binary && <span className="pm-ring" style={{ ["--p" as string]: yes }}><b className="num">{Math.round(yes * 100)}%</b><small>chance</small></span>}
       </div>
@@ -444,7 +440,7 @@ export function PMCard({ m, who }: { m: NonNullable<S>["markets"][number]; who?:
       ) : (
         <div className="pm-outs">
           {top.map((o) => (
-            <div key={o.name} className="pm-o"><span className="clamp1">{o.name}</span><b className="num">{o.prob < 0.01 ? "<1" : Math.round(o.prob * 100)}%</b></div>
+            <div key={o.name} className="pm-o" style={{ ["--w" as string]: `${Math.max(2, o.prob * 100)}%` }}><span className="clamp1">{o.name}</span><b className="num">{o.prob < 0.01 ? "<1" : Math.round(o.prob * 100)}%</b></div>
           ))}
         </div>
       )}

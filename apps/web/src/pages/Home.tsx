@@ -3,6 +3,7 @@ import { fetchSubjects, type Post, type SubjectRow, type Who, type Wire } from "
 import { candles, stats } from "../demo";
 import Markets from "../Markets";
 import { PMCard } from "./Terminal";
+import { NewsLead, NewsRow } from "../News";
 import { BOOT } from "../Intro";
 import LiveLoop from "../LiveLoop";
 import { useWire, type Live } from "../hooks";
@@ -153,18 +154,17 @@ function LiveWire({ rows, wire }: { rows: SubjectRow[]; wire: Live<Wire> }) {
 
       <div className="wire">
         <div className="card spot reveal d1">
-          <div className="card-head"><h3><span className="ico-sq"><Icon name="news" size={14} /></span>News</h3><span className="muted" style={{ fontSize: 13 }}>Google News</span></div>
-          <ul className="list scroll" aria-live="polite">
-            {w ? f(w.news).slice(0, 20).map((n, i) => (
-              <li key={i}>
-                <a href={n.url} target="_blank" rel="noreferrer" style={{ display: "block" }}>
-                  <div className="who"><Avatar id={n.person.id} name={n.person.name} size={18} />${n.person.ticker} · {n.source} · {ago(n.publishedAt, now)}{n.breaking && <span className="cp put" style={{ marginLeft: 4 }}>BREAKING</span>}</div>
-                  <div className="hl" style={{ marginTop: 4, fontWeight: 500 }}><span className={`cp ${n.call ?? "watch"}`} style={{ marginRight: 8 }}>{n.call === "call" ? "CALL ▲" : n.call === "put" ? "PUT ▼" : "WATCH"}</span>{n.title}</div>
-                </a>
-              </li>
-            )) : <li><Skel rows={6} /></li>}
-            {w && !f(w.news).length && <li className="empty">No headlines in the last two days.</li>}
-          </ul>
+          <div className="card-head"><h3><span className="ico-sq"><Icon name="news" size={14} /></span>News</h3><span className="muted" style={{ fontSize: 13 }}>Google · Bing News</span></div>
+          {w && f(w.news)[0] ? (
+            <div className="wire-news" aria-live="polite">
+              <NewsLead n={f(w.news)[0]!} who={f(w.news)[0]!.person} now={now} />
+              <ul className="list scroll">
+                {f(w.news).slice(1, 24).map((n, i) => <li key={`${n.url}${i}`}><NewsRow n={n} who={n.person} now={now} /></li>)}
+              </ul>
+            </div>
+          ) : (
+            <ul className="list"><li>{w ? <span className="empty">No headlines in the last two days.</span> : <Skel rows={6} />}</li></ul>
+          )}
         </div>
 
         <div className="card spot reveal d2">

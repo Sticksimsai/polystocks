@@ -51,3 +51,17 @@ describe("sentiment", () => {
     expect(sentiment("Who will represent Pakistan in Beast Games?").call).toBe("watch");
   });
 });
+
+import { parseBingRss } from "../src/signals.js";
+const BING_XML = `<rss><channel><item><title>Elon Musk&apos;s data centre &amp; the wall</title><link>http://www.bing.com/news/apiclick.aspx?ref=FexRss&amp;url=https%3a%2f%2fwww.msn.com%2fen-us%2fnews%2fother%2fx&amp;c=1</link><description>The six-story wall is meant to blunt noise.</description><pubDate>Wed, 16 Dec 2026 03:57:00 GMT</pubDate><News:Source>The Wall Street Journal on MSN</News:Source><News:Image>http://www.bing.com/th?id=ONUT.abc&amp;pid=News</News:Image></item></channel></rss>`;
+describe("parseBingRss", () => {
+  it("extracts the publisher link, image, source and summary", () => {
+    const [h] = parseBingRss(BING_XML, 5);
+    expect(h!.title).toBe("Elon Musk's data centre & the wall");
+    expect(h!.url).toBe("https://www.msn.com/en-us/news/other/x");
+    expect(h!.domain).toBe("msn.com");
+    expect(h!.source).toBe("The Wall Street Journal");
+    expect(h!.image).toBe("https://www.bing.com/th?id=ONUT.abc&pid=News&w=640&h=360&c=14");
+    expect(h!.summary).toMatch(/six-story/);
+  });
+});
