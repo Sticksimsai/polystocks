@@ -1,4 +1,4 @@
-import { useEffect, useRef, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { Headline, PMarket, Post, Video, Who } from "./api";
 import { Favicon, Tag, Thumb } from "./News";
 import { Avatar, Icon, Logo, ago, compactUsd, href, odds } from "./ui";
@@ -251,16 +251,51 @@ function PostView({ s, who }: { s: Extract<Story, { kind: "post" }>; who?: Who }
   );
 }
 
+function PlayerFrame({ v }: { v: Extract<Story, { kind: "video" }>["item"] }) {
+  const ref = useRef<HTMLIFrameElement>(null);
+  const [blocked, setBlocked] = useState(false);
+  useEffect(() => {
+    const onMsg = (e: MessageEvent) => {
+      if (e.source !== ref.current?.contentWindow) return;
+      try {
+        const d = typeof e.data === "string" ? JSON.parse(e.data) : e.data;
+        if (d?.event === "onError") setBlocked(true);
+      } catch { /* not ours */ }
+    };
+    window.addEventListener("message", onMsg);
+    return () => window.removeEventListener("message", onMsg);
+  }, []);
+  const hello = () => {
+    const w = ref.current?.contentWindow;
+    if (!w) return;
+    w.postMessage(JSON.stringify({ event: "listening", id: v.id }), "*");
+    w.postMessage(JSON.stringify({ event: "command", func: "addEventListener", args: ["onError"] }), "*");
+  };
+  if (blocked) {
+    return (
+      <a className="sm-video sm-video-off" href={v.url} target="_blank" rel="noreferrer">
+        <img src={v.thumb} alt="" referrerPolicy="no-referrer" />
+        <span className="sm-video-msg"><b>{v.channel} only allows this clip on YouTube</b><span className="btn btn-white">Watch on YouTube <Icon name="ext" size={13} /></span></span>
+      </a>
+    );
+  }
+  const origin = encodeURIComponent(window.location.origin);
+  return (
+    <div className="sm-video">
+      <iframe ref={ref} title={v.title} onLoad={hello}
+        src={`https://www.youtube-nocookie.com/embed/${v.id}?autoplay=1&rel=0&modestbranding=1&playsinline=1&enablejsapi=1&origin=${origin}`}
+        allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen />
+    </div>
+  );
+}
+
 function VideoView({ s, who }: { s: Extract<Story, { kind: "video" }>; who?: Who }) {
   const v = s.item;
   const now = Date.now();
   const more = (s.more ?? []).filter((x) => x.id !== v.id).slice(0, 4);
   return (
     <>
-      <div className="sm-video">
-        <iframe key={v.id} title={v.title} src={`https://www.youtube-nocookie.com/embed/${v.id}?autoplay=1&rel=0&modestbranding=1&playsinline=1`}
-          allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen />
-      </div>
+      <PlayerFrame key={v.id} v={v} />
       <div className="sm-pad">
         <div className="nmeta"><span className="tv-ch">{v.channel.charAt(0)}</span>{v.channel}<span>·</span>{ago(v.publishedAt, now)}{v.views != null && <><span>·</span>{v.views.toLocaleString()} views</>}</div>
         <h2 className="sm-h">{v.title}</h2>

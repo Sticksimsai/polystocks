@@ -1404,3 +1404,9 @@ a.chip:hover { color: var(--text); border-color: var(--c-line2); }
 .sm-video { position: relative; aspect-ratio: 16/9; background: #000; }
 .sm-video iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
 img.sm-more-img { object-fit: cover; }
+
+/* video pop-up: clip that can't embed */
+.sm-video-off { position: relative; display: block; overflow: hidden; }
+.sm-video-off img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; filter: brightness(.4) blur(2px); transform: scale(1.04); }
+.sm-video-msg { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; text-align: center; padding: 24px; color: #fff; }
+.sm-video-msg b { font-size: 15px; font-weight: 600; }

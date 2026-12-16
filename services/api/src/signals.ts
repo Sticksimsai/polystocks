@@ -313,7 +313,13 @@ export async function videos(keywords: string[], limit = 12): Promise<Video[]> {
   const words = keywords.flatMap((k) => k.split(/\s+/)).filter((w) => w.length > 2).map((w) => w.toLowerCase());
   const rx = new RegExp(`\\b(${[...new Set(words)].map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})\\b`, "i");
   const seen = new Set<string>();
-  const uniq = fresh.filter((v) => (seen.has(v.id) ? false : (seen.add(v.id), true)));
+  const norm = (t: string) => t.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  const uniq = fresh.filter((v) => {
+    const k = norm(v.title);
+    if (seen.has(v.id) || seen.has(k)) return false;
+    seen.add(v.id); seen.add(k);
+    return true;
+  });
   const related = uniq.filter((v) => rx.test(v.title)).sort((a, b) => b.publishedAt.localeCompare(a.publishedAt));
   // Filler is business/tech only, so the row stays on-topic (no general politics).
   const biz = /\b(stocks?|shares|market|markets|nasdaq|s&p|dow|earnings|ipo|ai|chips?|nvidia|apple|crypto|bitcoin|tech|ev|electric|robot|robotics|space|rocket|satellite|fed|rates|investors?|trading|valuation|billionaires?)\b/i;
