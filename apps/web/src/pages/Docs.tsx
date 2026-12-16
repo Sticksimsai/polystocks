@@ -43,43 +43,48 @@ const PAGES: Page[] = [
   /* ---------- Getting started ---------- */
   {
     slug: "introduction", group: "Getting started", title: "Introduction",
-    lead: "Polystocks turns a person's news into a fund you can trade. The first fund is $ELON.",
+    lead: "Polystocks is an attention market. Each well-known person gets one official token, and that token is backed by a treasury that trades the person's news.",
     body: () => <>
-      <p>Memecoins about famous people usually follow the same arc: a spike in attention, a rush of copycats, then a slow bleed once the news moves on. Nothing holds the price up except hype.</p>
-      <p>Polystocks is built to work more like a small fund. <b>$ELON</b> trades on a Raydium pool that starts with $500 of real liquidity, locked forever. Every buy and sell pays a <b>2% fee in SOL</b>. Most of that fee goes to a <b>treasury</b> that an AI trader uses to trade Elon Musk's news on Hyperliquid, long or short. Part of it deepens the pool. Treasury profits <b>buy $ELON back and burn it</b>, and the treasury defends a published <b>backing floor</b>.</p>
-      <Note kind="tip" title="The short version">You trade the token. The treasury trades the news behind it. Fees deepen the pool, profits buy back and burn, and a floor tells you what the treasury holds per token.</Note>
-      <H2>What makes it different</H2>
+      <p>Memecoins about famous people usually follow the same arc: a spike in attention, a rush of copycat tokens, then a slow bleed once the news cycle moves on. Nothing holds value in place except hype.</p>
+      <p>Polystocks changes the shape of that arc. Every person gets <b>one official token</b>, launched by the platform itself. Every trade of that token pays a fee, and 80% of the fee goes into a <b>treasury</b> run by an AI trader. The trader watches the person's headlines, prediction markets and posts, and takes long or short positions on related markets. When a trade makes money, the profit is used to <b>buy the token back and burn it</b>.</p>
+      <Note kind="tip" title="The short version">You trade attention. The treasury trades the news behind that attention. Its wins flow back into the token as constant buybacks.</Note>
+      <H2>Why it works differently</H2>
       <ul>
-        <li><b>Liquidity first.</b> The pool is seeded with real money and locked. 20% of our fee and the pool's own LP fees are added back in, so it keeps getting deeper.</li>
-        <li><b>A number you can check.</b> Backing per token is the treasury's value divided by every token that still exists. It's published live.</li>
-        <li><b>News in both directions.</b> The treasury can short a scandal as easily as it can buy a launch.</li>
-        <li><b>One fund at a time.</b> $ELON first. Each new fund gets its own pool, treasury and floor.</li>
+        <li><b>News in either direction can be traded.</b> A scandal can be shorted just as a product launch can be bought. The treasury isn't hoping for good news; it's looking for any news it can read.</li>
+        <li><b>Copies are worthless.</b> Anyone can copy a name or a picture, but only the official token has a treasury feeding it. See <L to="tokens">One token per person</L>.</li>
+        <li><b>Buybacks are constant.</b> Not weekly, not when someone remembers. Every 20–70 seconds, plus an instant buyback after every winning trade.</li>
+        <li><b>Everything is on the record.</b> Every trade is published with the AI's reasoning, and every buyback with its transaction.</li>
       </ul>
       <H2>Where to go next</H2>
       <Cards items={[
-        ["How it works", "The whole loop on one page", "how-it-works"],
-        ["Fees", "Where every 2% goes", "fees"],
-        ["Backing floor", "How the treasury supports the price", "backing-floor"],
-        ["Risk limits", "The rules the AI can't break", "risk"],
+        ["How it works", "The full loop, step by step", "how-it-works"],
+        ["Quickstart", "Buy your first token in a few minutes", "quickstart"],
+        ["The AI trader", "What it reads and how it decides", "ai-trader"],
+        ["Risk limits", "The rules it can't break", "risk"],
       ]} />
     </>,
   },
   {
     slug: "how-it-works", group: "Getting started", title: "How it works",
-    lead: "One loop, from your trade to a burn. $ELON is the example.",
+    lead: "The same loop runs for every person. Here it is end to end, using Elon Musk ($ELON) as the example.",
     body: () => <>
-      <Flow items={["You trade $ELON", "2% fee in SOL", "60% treasury", "20% pool", "20% platform", "AI trades the news", "Profit buys back", "Burned"]} />
-      <H2>1. You trade on the pool</H2>
-      <p>$ELON trades on a Raydium pool (SOL / ELON) that was seeded with $500 of SOL and the entire supply. The liquidity is locked forever. Every buy and every sell pays a <b>2% fee</b>: 0.25% is Raydium's trade fee and <b>1.75% comes to us</b>, always paid in SOL.</p>
-      <H2>2. The 1.75% is split three ways</H2>
-      <p>Every 60 seconds the engine collects the fee and splits it: <b>60% to Elon's treasury, 20% into the pool, 20% to the platform</b>. Per trade that's 1.05%, 0.35% and 0.35%. See <L to="fees">Fees</L>.</p>
+      <Flow items={["You trade $ELON", "1.5% fee", "80% → treasury", "AI trades the news", "Profit buys $ELON", "Burned"]} />
+      <H2>1. You trade the token</H2>
+      <p>$ELON trades on a Raydium LaunchLab bonding curve, and later on a full Raydium pool once the curve completes. Every buy or sell pays a <b>1.5% platform fee</b> plus Raydium's own 0.25%.</p>
+      <H2>2. The fee is split 80 / 20</H2>
+      <p>Every 60 seconds the engine claims the fees that $ELON's pool has earned. <b>80% goes to Elon's treasury</b>, 20% to the platform. Fees are tracked per pool, so each person's treasury is funded only by trading in their own token.</p>
       <H2>3. The treasury trades the news</H2>
-      <p>Most of the treasury is moved to Hyperliquid, where an AI trader takes positions on markets tied to Elon, like TSLA and DOGE perps. Every 90 seconds it reads the latest headlines, Polymarket odds, posts and prices. Every decision passes hard <L to="risk">risk limits</L> before anything is sent.</p>
-      <H2>4. Profits buy back, or deepen the pool</H2>
-      <p>When a trade closes in profit, 40% is locked straight away. If $ELON is trading <b>below its backing floor</b>, all of it buys $ELON back. Above the floor, half buys back and half is added to the pool. A drip buyback also runs every 20–70 seconds. Every token bought back is burned.</p>
-      <H2>5. The pool keeps getting deeper</H2>
-      <p>The pool's share of fees is swapped half into $ELON, deposited and locked. The locked liquidity earns Raydium's LP fees, which the engine harvests every hour and adds back. A deeper pool means each trade moves the price less. See <L to="liquidity">Liquidity</L>.</p>
-      <Note>The treasury never sells $ELON. It only buys, and everything it buys is burned or locked in the pool.</Note>
+      <p>Most of the treasury (75% of what it receives) is moved to Hyperliquid, where an AI trader takes positions on markets tied to the person, for example TSLA and DOGE perps for Elon. Every 90 seconds it reads the latest headlines, Polymarket odds, posts on X and prices, then decides whether to go long, go short, close or do nothing.</p>
+      <p>Every decision passes a risk check before anything is sent. See <L to="risk">Risk limits</L>.</p>
+      <H2>4. Profits buy the token back</H2>
+      <p>The other 25% stays on Solana as a float, ready to buy instantly. When a trade closes in profit, <b>40% of the profit is bought back immediately</b>, fronted from the float. Separately, a drip buyback runs every 20–70 seconds. All bought tokens are burned.</p>
+      <Note>The treasury never trades its own token directly. The only way it touches $ELON is through buybacks, and those tokens are burned, never resold.</Note>
+      <H2>What this means for holders</H2>
+      <ul>
+        <li>Trading volume funds the treasury, whatever direction the price goes.</li>
+        <li>A treasury that trades well turns its profits into steady buy pressure and shrinking supply.</li>
+        <li>A treasury that trades badly loses money, and buybacks slow down. Nothing is guaranteed. See <L to="risks">Risks</L>.</li>
+      </ul>
     </>,
   },
   {
@@ -87,10 +92,11 @@ const PAGES: Page[] = [
     lead: "Buying your first attention token takes a Solana wallet, a little SOL and about two minutes.",
     body: () => <>
       <Steps items={[
-        ["Get a Solana wallet", <>Phantom, Solflare and Backpack all connect from the <b>Connect</b> button. Write down your recovery phrase and never share it. Polystocks will never ask for it.</>],
+        ["Get a Solana wallet", <>Phantom, Solflare and Backpack all work. Write down your recovery phrase and never share it. Polystocks will never ask for it.</>],
         ["Add SOL", <>Buy SOL on an exchange and send it to your wallet address. Keep a little extra for network fees (a few cents per trade).</>],
-        ["Open the fund", <>Go to <a href={href.terminal("elon")}>$ELON</a>. Check the price, the backing per token, the pool's depth and what the AI trader has been doing.</>],
-        ["Buy", <>Enter an amount in SOL, check the quote and price impact, set your max slippage, then confirm in your wallet. Trades route through Jupiter, or Raydium directly while a new pool is being indexed.</>],
+        ["Find a person", <>Open <a href={href.markets}>Markets</a>, filter by category or search by name or ticker. Only official tokens are listed.</>],
+        ["Check the page", <>Look at recent news, the AI trader's log, the treasury and the bonding curve before you buy. The <b>Overview</b> tab sums it up.</>],
+        ["Buy", <>Enter an amount in SOL, check the estimate and price impact, set your max slippage, then connect your wallet and confirm.</>],
         ["Sell any time", <>Switch the ticket to <b>Sell</b>, enter how many tokens, confirm. Selling pays the same fee, which also funds the treasury.</>],
       ]} />
       <Note kind="warn" title="Check the address">Only trade tokens reached from this site. Copycat tokens with the same name or picture exist and have no treasury behind them.</Note>
@@ -98,8 +104,8 @@ const PAGES: Page[] = [
       <T head={["Field", "What it means"]} rows={[
         ["You receive (est.)", "Tokens or SOL you should get after fees, at the current price."],
         ["Price impact", "How much your own trade moves the price. Large trades on a young curve move it more."],
-        ["Fee", "2% of the trade, paid in SOL: 1.05% treasury, 0.35% pool, 0.35% platform, 0.25% Raydium."],
-        ["Where your fee goes", "The coloured bar under the fee shows each share in dollars for your trade."],
+        ["Fee", "1.5% platform fee plus 0.25% to Raydium."],
+        ["Funds the treasury", "The part of your fee (80% of the 1.5%) that goes to this person's treasury."],
         ["Max slippage", "The most worse-than-quoted price you'll accept. If the price moves further before your trade lands, it fails instead of filling."],
       ]} />
     </>,
@@ -108,7 +114,7 @@ const PAGES: Page[] = [
     slug: "glossary", group: "Getting started", title: "Glossary",
     lead: "Terms used across the site and these docs.",
     body: () => <T head={["Term", "Meaning"]} rows={[
-      ["Fund token", "The single official token for a person, e.g. $ELON."],
+      ["Attention token", "The single official token for a person, e.g. $ELON."],
       ["Treasury", "The pool of money funded by fees for one person. Run by the AI trader."],
       ["AI trader", "The model that reads news and proposes trades. It holds no keys."],
       ["Engine", "The service that holds keys, runs risk checks and executes trades and buybacks."],
@@ -119,13 +125,10 @@ const PAGES: Page[] = [
       ["Buyback", "The treasury buying its own person's token on the open market."],
       ["Drip", "The routine buyback that runs every 20–70 seconds."],
       ["Burn", "Sending tokens to an address nobody controls, removing them from supply for good."],
-      ["Float", "SOL the treasury keeps on Solana (25% of its share) so it can buy back instantly."],
+      ["Float", "SOL the treasury keeps on Solana so it can buy back instantly."],
       ["Profit lock", "The 40% of each winning trade that is set aside for buybacks."],
-      ["Pool", "The Raydium SOL / token pool where the token trades. Its liquidity is locked forever."],
-      ["Backing per token", "Treasury value divided by every token that still exists. The floor the treasury defends."],
-      ["Liquidity buffer", "SOL waiting to be added to the pool (20% of fees, plus part of profits above the floor)."],
-      ["Zap", "Swapping about half of some SOL into the token so both sides can be deposited into the pool."],
-      ["Creator fee", "Raydium's name for the 1.75% of each trade that comes to us, in SOL."],
+      ["Bonding curve", "The LaunchLab pricing curve a token starts on. Price rises as tokens are bought."],
+      ["Graduation", "When the curve fills and liquidity moves to a full Raydium pool."],
       ["Drawdown", "How far the treasury has fallen from its value at the start of the day."],
       ["Preview data", "Example numbers shown before tokens launch. Always labelled on the site."],
     ]} />,
@@ -134,67 +137,65 @@ const PAGES: Page[] = [
   /* ---------- Tokens ---------- */
   {
     slug: "tokens", group: "Tokens", title: "One token per person",
-    lead: "Each person has exactly one official token, launched by the platform into a locked pool.",
+    lead: "Each person has exactly one official token, and only the platform can launch it.",
     body: () => <>
-      <p>On open launchpads a famous name can have hundreds of tokens within an hour. Buyers can't tell which one matters, liquidity is split, and most go to zero. Polystocks launches one, and only one, per person.</p>
+      <p>On open launchpads, a famous name can have hundreds of tokens within an hour. Buyers can't tell which one matters, liquidity is split, and most of them go to zero. Polystocks avoids this by design.</p>
       <H2>Why copies don't matter</H2>
-      <p>A copycat can reuse a name, a ticker or a photo. It can't reuse the <b>pool</b> or the <b>treasury</b>. Fees are collected from the official pool only, so only trading in the official token funds the treasury, deepens the pool and pays for buybacks.</p>
+      <p>A copycat can reuse a name, a ticker or a photo. It can't reuse the <b>treasury</b>. Fees are claimed per pool from the platform's own LaunchLab configuration, so only trading in the official token funds the official treasury. A copy has no AI trader, no buybacks and no burns behind it.</p>
       <H2>Token facts</H2>
-      <T head={["Property", "$ELON"]} rows={[
+      <T head={["Property", "Value"]} rows={[
         ["Chain", "Solana"],
-        ["Where it trades", "Raydium CPMM pool, SOL / ELON"],
-        ["Total supply", "1,000,000,000 (6 decimals)"],
-        ["Team allocation", "None. 100% of supply went into the pool"],
-        ["Mint authority", "Revoked at launch. No more can ever be made"],
-        ["Freeze authority", "Revoked at launch. Nobody can freeze your tokens"],
-        ["Starting liquidity", "$500 of SOL, locked forever"],
-        ["Supply over time", "Only down, through buyback burns"],
+        ["Launch venue", "Raydium LaunchLab (platform-owned config)"],
+        ["Total supply", "1,000,000,000"],
+        ["Creator fee on the curve", "0% (all fees go through the platform split)"],
+        ["Team allocation", "None"],
+        ["Supply change over time", "Only down, through buyback burns"],
       ]} />
-      <Note kind="warn" title="No affiliation">Listing a person does not mean they endorse, own or are connected to their token or to Polystocks. Tokens give no claim on the person, any company or the treasury.</Note>
+      <H2>Who gets a token</H2>
+      <p>People are added by the platform, starting with figures whose news reliably moves liquid markets: tech founders, politicians, artists and creators. Each listing defines the keywords used to search for news, the Polymarket query and the markets the treasury is allowed to trade.</p>
+      <Note kind="warn" title="No affiliation">Listing a person does not mean they endorse, own or are connected to their token or to Polystocks. Tokens give no claim on the person or any company.</Note>
     </>,
   },
   {
-    slug: "launch", group: "Tokens", title: "How a fund launches",
-    lead: "Straight into a Raydium pool with real liquidity. No bonding curve, no presale, no team tokens.",
+    slug: "launch", group: "Tokens", title: "Launch and bonding curve",
+    lead: "Tokens start on a Raydium LaunchLab bonding curve and graduate to a full Raydium pool.",
     body: () => <>
+      <H2>The curve</H2>
+      <p>At launch, the token trades against a bonding curve: the more tokens are bought, the higher the price. There's no order book and no need for someone on the other side. The curve progress bar on each token page shows how close it is to graduating.</p>
+      <H2>Graduation</H2>
+      <p>When the curve fills, liquidity migrates to a Raydium CPMM pool. The pool's creator fee is pointed at the platform engine, so <b>fees keep following the same 80 / 20 split</b> after graduation. Nothing about the treasury or buybacks changes.</p>
+      <H2>Launch process</H2>
       <Steps items={[
-        ["Mint", "The full supply of 1,000,000,000 is minted to the platform, metadata is attached, then the mint and freeze authorities are revoked in the same transaction."],
-        ["Create the pool", "A Raydium CPMM pool is created on fee config #24: 0.25% Raydium trade fee plus a 1.75% creator fee, set to be taken in SOL on both buys and sells."],
-        ["Seed it", "The pool is seeded with $500 of SOL and 100% of the supply. The starting price is simply $500 ÷ 1,000,000,000."],
-        ["Lock it", "Every LP token is locked forever with Raydium's lock. The lock issues a fee key, which can only collect the LP's share of fees, never the liquidity."],
-        ["Switch on", "Fee collection, price snapshots, the AI trader, buybacks and pool deepening start."],
+        ["Profile", "The person's keywords, Polymarket query, X handle and tradable markets are set."],
+        ["Mint", "The platform launches the token on its LaunchLab config, with zero creator fee and no team allocation."],
+        ["Treasury", "A treasury record and a dedicated Hyperliquid sub-account are created for the person."],
+        ["Go live", "Fee claims, the AI trader and buybacks switch on."],
       ]} />
-      <H2>Why not a bonding curve</H2>
-      <p>Bonding curves reward the very first buyers and then dump liquidity into a pool at graduation. A fund should behave the same for the first buyer and the thousandth, so $ELON starts on the pool it will always trade on.</p>
-      <H2>The honest catch</H2>
-      <p>$500 is a small pool. Early on, a $100 buy moves the price by roughly 40%. That gets smaller as fees and profits deepen the pool. See <L to="liquidity">Liquidity</L>.</p>
     </>,
   },
   {
     slug: "fees", group: "Tokens", title: "Fees",
-    lead: "2% on every buy and every sell, always paid in SOL.",
+    lead: "One simple fee on every trade, split between the person's treasury and the platform.",
     body: () => <>
-      <T head={["Share", "% of each trade", "Goes to"]} rows={[
-        ["Treasury (60% of ours)", "1.05%", "Elon's treasury: trades the news, pays for buybacks"],
-        ["Pool (20% of ours)", "0.35%", "Added to the pool and locked forever"],
-        ["Platform (20% of ours)", "0.35%", "Platform revenue"],
-        ["Raydium trade fee", "0.25%", "Mostly to the pool's LP, which is ours and locked, so it's added back"],
-        ["Total", "2.00%", ""],
+      <T head={["Item", "Amount", "Goes to"]} rows={[
+        ["Platform fee", "1.5% of each trade", "Split below"],
+        ["  → Treasury", "80% of the platform fee (1.2% of the trade)", "That person's treasury"],
+        ["  → Platform", "20% of the platform fee (0.3% of the trade)", "Platform revenue"],
+        ["Raydium protocol fee", "0.25% of each trade", "Raydium"],
+        ["Network fee", "A fraction of a cent", "Solana validators"],
       ]} />
-      <H2>Why both buys and sells</H2>
-      <p>Anyone can trade a Raydium pool directly, through Jupiter, a wallet or a bot. A fee charged only by our own buy screen would be skipped by everyone else. Raydium's pool fee is charged on every trade, wherever it comes from, so it's the only fee that actually reaches the treasury.</p>
-      <H2>Why SOL</H2>
-      <p>The fee is set to be taken from the SOL side of every trade. On a buy it comes out of the SOL you pay in; on a sell, out of the SOL you receive. The treasury never has to sell $ELON to get paid.</p>
       <H2>Worked example</H2>
-      <T head={["You buy $200 of $ELON", "Amount"]} rows={[
-        ["Total fee (2%)", "$4.00"],
-        ["To Elon's treasury", "$2.10"],
-        ["Into the pool", "$0.70"],
-        ["To the platform", "$0.70"],
-        ["Raydium", "$0.50"],
+      <p>You buy $200 of $ELON.</p>
+      <T head={["", "Amount"]} rows={[
+        ["Platform fee (1.5%)", "$3.00"],
+        ["To Elon's treasury (80%)", "$2.40"],
+        ["To the platform (20%)", "$0.60"],
+        ["Raydium fee (0.25%)", "$0.50"],
+        ["Total fees", "$3.50"],
       ]} />
-      <H2>Inside the treasury share</H2>
-      <p>25% of the treasury's share stays on Solana as a float for instant buybacks. 75% goes to Hyperliquid for trading. Fees are collected every 60 seconds.</p>
+      <H2>Inside the treasury</H2>
+      <p>Of the 80% the treasury receives, 25% stays on Solana as the buyback float and 75% is moved to Hyperliquid for trading. When a trade closes in profit, 40% of the profit is locked for buybacks. See <L to="treasury">Treasury</L>.</p>
+      <Note>Fees are claimed every 60 seconds, per pool. Each person's treasury is funded only by trading in their own token.</Note>
     </>,
   },
   {
@@ -202,7 +203,7 @@ const PAGES: Page[] = [
     lead: "How to read price impact, slippage and the live tape before you trade.",
     body: () => <>
       <H2>Price impact</H2>
-      <p>On a constant-product pool your own buy pushes the price up, and the smaller the pool the more it moves. The ticket shows the impact before you confirm. While the pool is young, splitting big orders up helps a lot.</p>
+      <p>On a bonding curve your own buy pushes the price up. The ticket shows the estimated impact before you confirm. Big orders on young tokens can have several percent of impact; splitting them up helps.</p>
       <H2>Slippage</H2>
       <p>Prices move while your transaction is in flight. Max slippage sets the worst price you'll accept. Too low and busy markets will fail your trade; too high and you can fill at a poor price. 1% is a sensible default.</p>
       <H2>Reading the tape</H2>
@@ -224,8 +225,7 @@ const PAGES: Page[] = [
       <H2>Where the money sits</H2>
       <T head={["Bucket", "Where", "Used for"]} rows={[
         ["Trading", "Hyperliquid sub-account", "Margin for the AI's perp positions"],
-        ["Float", "Solana", "Fronting instant buybacks after a win (25% of the treasury's fee share)"],
-        ["Liquidity buffer", "Solana", "SOL waiting to be added to the pool and locked"],
+        ["Float", "Solana", "Fronting instant buybacks after a win (25% of incoming fees)"],
         ["Buyback buffer", "Solana", "SOL queued for drip buybacks"],
         ["Pending", "In transit", "Funds moving between Solana and Hyperliquid"],
         ["Owed from venue", "Ledger only", "Profit fronted from the float that Hyperliquid still owes back"],
@@ -317,12 +317,12 @@ const PAGES: Page[] = [
   },
   {
     slug: "buybacks", group: "Treasury", title: "Buybacks and burns",
-    lead: "A steady drip every 20–70 seconds, instant buys after wins, and a faster pace below the floor.",
+    lead: "Two kinds of buyback: instant after every win, and a steady drip every 20–70 seconds.",
     body: () => <>
       <H2>After a winning trade</H2>
-      <p>40% of every realised profit is locked straight away and fronted from the Solana float, so it never waits on a bridge. Below the <L to="backing-floor">backing floor</L> all of it buys $ELON; above, half buys and half deepens the pool. Buys are split into chunks of at most 2 SOL.</p>
+      <p>The moment a profitable close is recorded, 40% of the profit is bought back immediately. It's fronted from the Solana float and bought in chunks of at most 2 SOL so it doesn't hit the price all at once.</p>
       <H2>The drip</H2>
-      <p>A timer fires at a random point every 20–70 seconds and buys a randomised slice of the buyback buffer. Below the floor the slice is multiplied by up to ×3. Randomness makes the buys harder to front-run.</p>
+      <p>Each person has their own timer that fires at a random point between 20 and 70 seconds, buying a randomised 1.4–2.6% of the buyback buffer each time. Randomness makes the buys harder to front-run.</p>
       <H2>Protection</H2>
       <T head={["Guard", "Setting"]} rows={[
         ["Quote first", "Every buy is quoted before it's sent"],
@@ -330,49 +330,9 @@ const PAGES: Page[] = [
         ["Slippage cap", "1%"],
         ["Private sending", "Sent through Jito on mainnet to avoid sandwich attacks"],
         ["Atomic accounting", "The buffer is debited before sending and refunded if a buy is skipped or fails"],
-        ["One wallet lock", "Buy + burn and zap + deposit never overlap, so a burn can't eat tokens meant for the pool"],
       ]} />
       <H2>Burns</H2>
-      <p>Every token bought back is burned in the same flow. Burned tokens can never come back, so supply only goes down and backing per token goes up.</p>
-    </>,
-  },
-  {
-    slug: "backing-floor", group: "Treasury", title: "Backing floor",
-    lead: "One published number, and a rule for what the treasury does around it.",
-    body: () => <>
-      <Code lang="formula">{`backing per token = treasury value (USD) ÷ (supply − burned)`}</Code>
-      <p>It's shown live on the home page, on the $ELON page and at <C>/v1/fund/elon</C>.</p>
-      <H2>What the treasury does</H2>
-      <T head={["Price vs backing", "Drip buyback", "Locked profits"]} rows={[
-        ["At or above", "Normal size, every 20–70s", "Half buys back, half deepens the pool"],
-        ["10% below", "×2", "All buy back"],
-        ["20% or more below", "×3 (the cap)", "All buy back"],
-      ]} />
-      <p>Every buyback is burned, which shrinks the number of tokens sharing the treasury, so the floor rises with every burn.</p>
-      <H2>What it isn't</H2>
-      <Note kind="warn" title="Not a redemption price">You can't cash $ELON in for its backing. Holders have no claim on the treasury. The floor is a target the treasury defends with buybacks, and the treasury can lose money, which lowers it.</Note>
-    </>,
-  },
-  {
-    slug: "liquidity", group: "Treasury", title: "Liquidity",
-    lead: "The pool starts small and only ever gets deeper. Nothing added can be taken out.",
-    body: () => <>
-      <H2>Three sources</H2>
-      <T head={["Source", "How much", "How often"]} rows={[
-        ["Our fee", "20% of the 1.75% (0.35% of every trade)", "Added once the buffer reaches 0.05 SOL, checked every 5 minutes"],
-        ["Raydium LP fees", "About 0.21% of every trade, earned by our locked LP", "Harvested hourly and added back"],
-        ["Treasury profits", "Half of each locked profit, while price is at or above backing", "After every winning trade"],
-      ]} />
-      <H2>How SOL becomes liquidity</H2>
-      <Steps items={[
-        ["Zap", "About half the SOL is swapped for $ELON, using the exact amount that leaves both sides matching the pool's ratio."],
-        ["Deposit", "SOL and $ELON are deposited together."],
-        ["Lock", "The LP tokens received are locked forever, like the original $500."],
-        ["Tidy up", "Any $ELON left over is burned."],
-      ]} />
-      <H2>Why it matters</H2>
-      <T head={["Pool size", "A $100 buy moves the price"]} rows={[["$1k (launch)", "≈ +44%"], ["$11k", "≈ +3.7%"], ["$101k", "≈ +0.4%"]]} />
-      <p>Deeper liquidity is what turns a volatile new token into something that trades on news rather than on every single order.</p>
+      <p>Every token bought back is burned in the same flow. Burned tokens can never return to circulation, so supply only goes down. Burn totals are shown on each token page.</p>
     </>,
   },
   {
@@ -417,12 +377,6 @@ const PAGES: Page[] = [
     body: () => <>
       <Code lang="base url">{BASE}</Code>
       <p>Rate limit: 300 requests per minute per IP. Responses are JSON. Lists accept a <C>limit</C> query (default 50, max 200).</p>
-      <H2>The fund</H2>
-      <T head={["Method", "Path", "Returns"]} rows={[
-        [<C>GET</C>, <C>/v1/fund/:id</C>, "Status, mechanics, price, market cap, pool depth, backing per token, treasury, fees and liquidity added"],
-        [<C>GET</C>, <C>/v1/fund/:id/chart?range=1d</C>, "Price, backing and liquidity history from the pool indexer (1h, 1d, 1w, 1m, all)"],
-        [<C>GET</C>, <C>/v1/fund/:id/liquidity</C>, "Every time liquidity was added and locked"],
-      ]} />
       <H2>Tokens and treasuries</H2>
       <T head={["Method", "Path", "Returns"]} rows={[
         [<C>GET</C>, <C>/v1/subjects</C>, "All live tokens with treasury value, 24h change, halt status and 24h buybacks"],
@@ -470,22 +424,6 @@ const PAGES: Page[] = [
     slug: "data-models", group: "Developers", title: "Data models",
     lead: "The shapes returned by the API, in TypeScript.",
     body: () => <>
-      <H2>Fund</H2>
-      <Code lang="ts">{`interface Fund {
-  id: string; name: string; ticker: string;
-  status: "prelaunch" | "live";
-  mechanics: { feeTotalBps: 200; feeRaydiumBps: 25; feeOursBps: 175;
-    split: { treasuryBps: number; liquidityBps: number; platformBps: number };
-    profitLockBps: number; profitLiquidityBps: number;
-    floor: { maxMultiplier: number; fullDiscountBps: number } };
-  price: { usd: number; sol: number } | null;
-  marketCapUsd: number | null;
-  pool: { solReserve: number; tokenReserve: number; liquidityUsd: number } | null;
-  backing: { perTokenUsd: number; treasuryUsd: number; belowFloor: boolean };
-  supply: number; burned: number;
-  feesLifetimeSol: { total: number; treasury: number; liquidity: number; platform: number };
-  liquidityAdded: { sol: number; adds: number };
-}`}</Code>
       <H2>Subject</H2>
       <Code lang="ts">{`interface SubjectRow {
   id: string; name: string; ticker: string;
@@ -533,7 +471,6 @@ const PAGES: Page[] = [
       <T head={["Service", "Holds", "Job"]} rows={[
         ["api", "Nothing secret", "Public read API and live signals"],
         ["agent", "Model API key only", "Reads signals, writes trade intents"],
-        ["engine loops", "—", "fees 60s · snapshots 30s · drip 20–70s · liquidity 5m · LP harvest 1h · executor 1.5s"],
         ["engine", "Solana wallet, Hyperliquid trade-only key", "Fee claims, risk checks, execution, equity, buybacks"],
         ["rebalancer", "Solana wallet, Hyperliquid master key", "Moves funds between Solana and Hyperliquid every 10 minutes"],
         ["Postgres", "—", "State, the intent queue and the audit log"],
@@ -556,8 +493,7 @@ const PAGES: Page[] = [
         <li><b>Trading risk.</b> The AI trader can lose money. A losing treasury buys back less.</li>
         <li><b>Model risk.</b> AI models can misread news, miss context or be misled by false headlines. Hard limits cap the damage but don't remove it.</li>
         <li><b>Venue risk.</b> Hyperliquid, Raydium, Solana and bridges can fail, pause or be exploited.</li>
-        <li><b>Liquidity risk.</b> The pool starts with $500. Early trades move the price a lot until it's deeper.</li>
-        <li><b>Floor risk.</b> Backing per token falls if the treasury loses money. It's a target, not a guarantee, and you can't redeem at it.</li>
+        <li><b>Liquidity risk.</b> Young tokens on a bonding curve can have high price impact.</li>
         <li><b>Regulatory risk.</b> Rules on tokens, prediction markets and derivatives differ by country and can change. Make sure you're allowed to use the service where you live.</li>
         <li><b>No rights.</b> Tokens aren't shares. They give no claim on any person, company, treasury or profit.</li>
       </ul>
@@ -571,13 +507,10 @@ const PAGES: Page[] = [
       {([
         ["Is the person involved?", "No. Listing a person doesn't mean they endorse or are connected to their token or to Polystocks."],
         ["Can I launch a token for someone?", "No. Only the platform launches tokens, one per person, so there's never a question about which one is real."],
-        ["Why only $ELON?", "One fund at a time. Each fund needs its own pool, treasury and floor, and we'd rather get one right first."],
-        ["Is the 2% only on buys?", "No, it's on buys and sells. A buy-only fee can be dodged by trading the pool directly, so it wouldn't reach the treasury."],
-        ["Can the starting liquidity be pulled?", "No. The $500 and everything added later is locked forever with Raydium's lock."],
         ["Does the treasury only make money on good news?", "No. It can go short, so bad news can be profitable too. That's the point: attention in either direction can feed the token."],
         ["What happens if the treasury loses money?", "Its losses are capped per trade and per day. Buybacks slow because there are fewer profits to recycle. The drip keeps running from fees already in the buffer."],
         ["Who controls the money?", "The engine, which follows fixed code and limits. The AI can only suggest trades. The platform can pause a trader or stop everything with the kill switch."],
-        ["Why are some numbers labelled Planned or Preview?", "Before $ELON launches, its numbers are the planned launch settings, and other names show example data. News, Polymarket odds and posts are always live."],
+        ["Why are some numbers labelled Preview?", "Before tokens launch, prices, charts, trades and treasury figures are example data. News, Polymarket odds and posts are always live."],
         ["Why don't I see posts from X?", "The X feed switches on once an X API key is added to the server."],
         ["Where can I check the trades?", "On each token page under AI trader and Buybacks, through the API, and on-chain."],
       ] as const).map(([q, a]) => (

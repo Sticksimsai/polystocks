@@ -1,7 +1,5 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import type { FeedEvent } from "./api";
-import { WalletPicker } from "./FundTicket";
-import { disconnect, restore, shortAddr, useWallet } from "./lib/wallet";
 import { avatarStyle, initials } from "./demo";
 
 // ---------------- routing (hash based: works on any static host) ----------------
@@ -57,16 +55,7 @@ export const usd = (n: number, digits = 0) =>
 export const compactUsd = (n: number) => "$" + Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 2 }).format(n);
 export const signedUsd = (n: number) => (n >= 0 ? "+" : "") + usd(n);
 export const pct = (n: number) => `${n >= 0 ? "+" : "−"}${Math.abs(n).toFixed(1)}%`;
-const SUB = "₀₁₂₃₄₅₆₇₈₉";
-/** $1.23, $0.0412, and tiny prices as $0.0₅412 (zeros after the point shown as a subscript count). */
-export const price = (n: number) => {
-  if (!Number.isFinite(n) || n <= 0) return "$0";
-  if (n >= 1) return "$" + n.toFixed(2);
-  if (n >= 0.001) return "$" + n.toFixed(n < 0.01 ? 5 : 4);
-  const zeros = Math.floor(-Math.log10(n)) - 1;
-  const digits = Math.round(n * 10 ** (zeros + 4)).toString().replace(/0+$/, "") || "0";
-  return `$0.0${String(zeros).split("").map((d) => SUB[+d]).join("")}${digits}`;
-};
+export const price = (n: number) => "$" + (n < 1 ? n.toFixed(n < 0.01 ? 5 : 4) : n.toFixed(2));
 export const sol = (n: number) => `${n.toLocaleString("en-US", { maximumFractionDigits: 2 })} SOL`;
 export const compact = (n: number) => Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 }).format(n);
 
@@ -219,7 +208,7 @@ export function TopBar({ route }: { route: Route }) {
           <span className="kbd" aria-hidden="true">/</span>
         </form>
         <button className="iconbtn" type="button" aria-label="Notifications"><Icon name="bell" size={20} /></button>
-        <WalletButton />
+        <button className="avatar-btn" type="button" aria-label="Connect wallet"><Icon name="user" size={18} /></button>
       </div>
     </header>
   );
@@ -313,24 +302,5 @@ export function Footer() {
         <span>Tokens are not shares and give no claim on any person or company. Nobody named here endorses or is affiliated with Polystocks. Trading is risky; only use money you can afford to lose.</span>
       </div>
     </footer>
-  );
-}
-
-function WalletButton() {
-  const w = useWallet();
-  const [open, setOpen] = useState(false);
-  useEffect(() => { restore(); }, []);
-  if (w.address) {
-    return (
-      <button className="wallet-btn on" type="button" onClick={() => { if (confirm("Disconnect this wallet?")) disconnect(); }} aria-label={`Wallet ${w.address}. Click to disconnect`}>
-        <span className="dot dot-live" /><span className="num">{shortAddr(w.address)}</span>
-      </button>
-    );
-  }
-  return (
-    <>
-      <button className="wallet-btn" type="button" onClick={() => setOpen(true)}><Icon name="user" size={16} /><span className="hide-xs">Connect</span></button>
-      {open && <WalletPicker onClose={() => setOpen(false)} />}
-    </>
   );
 }

@@ -16,16 +16,13 @@ interface Props {
   showMarkers: boolean;
   mode?: ChartMode;
   height?: number;
-  /** Optional dashed line drawn over the price (e.g. backing per token). */
-  overlay?: { time: number; value: number }[];
-  overlayLabel?: string;
   /** Called with a function that pushes a live tick into the last candle. */
   onReady?: (tick: (price: number) => void) => void;
 }
 
-const fmt = (n: number) => (n >= 1 ? n.toFixed(2) : n >= 0.01 ? n.toFixed(5) : n.toPrecision(4));
+const fmt = (n: number) => (n < 1 ? n.toFixed(n < 0.01 ? 6 : 5) : n.toFixed(2));
 
-export default function Chart({ candles, buybacks, trades = [], showMarkers, mode = "candles", height, onReady, overlay, overlayLabel = "Backing" }: Props) {
+export default function Chart({ candles, buybacks, trades = [], showMarkers, mode = "candles", height, onReady }: Props) {
   const el = useRef<HTMLDivElement>(null);
   const chart = useRef<IChartApi | null>(null);
   const series = useRef<ISeriesApi<SeriesType> | null>(null);
@@ -49,9 +46,7 @@ export default function Chart({ candles, buybacks, trades = [], showMarkers, mod
     });
     const up = candles.length > 1 && candles[candles.length - 1]!.close >= candles[0]!.close;
     const lineColor = up ? "#22c55e" : "#ef4444";
-    const ref = candles[candles.length - 1]?.close ?? 1;
-    const prec = ref >= 1 ? 2 : Math.min(12, Math.max(4, Math.ceil(-Math.log10(ref)) + 3));
-    const pf = { type: "price" as const, precision: prec, minMove: 10 ** -prec };
+    const pf = { type: "price" as const, precision: 6, minMove: 0.000001 };
     let s: ISeriesApi<SeriesType>;
     if (mode === "candles") {
       s = c.addSeries(CandlestickSeries, {
@@ -65,10 +60,6 @@ export default function Chart({ candles, buybacks, trades = [], showMarkers, mod
     } else {
       s = c.addSeries(AreaSeries, { lineColor, topColor: up ? "rgba(34,197,94,.28)" : "rgba(239,68,68,.28)", bottomColor: "rgba(0,0,0,0)", lineWidth: 2, priceFormat: pf, priceLineColor: "#6b6b66" });
       s.setData(candles.map((k) => ({ time: k.time as UTCTimestamp, value: k.close })));
-    }
-    if (overlay?.length) {
-      const o = c.addSeries(LineSeries, { color: "#5092CC", lineWidth: 2, lineStyle: 2, priceFormat: pf, title: overlayLabel, lastValueVisible: true, priceLineVisible: false, crosshairMarkerVisible: false });
-      o.setData(overlay.map((p) => ({ time: p.time as UTCTimestamp, value: p.value })));
     }
     const v = c.addSeries(HistogramSeries, { priceScaleId: "vol", priceFormat: { type: "volume" }, lastValueVisible: false, priceLineVisible: false });
     c.priceScale("vol").applyOptions({ scaleMargins: { top: 0.84, bottom: 0 } });
@@ -100,7 +91,7 @@ export default function Chart({ candles, buybacks, trades = [], showMarkers, mod
 
     return () => { c.remove(); chart.current = null; series.current = null; markers.current = null; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [candles, mode, overlay]);
+  }, [candles, mode]);
 
   useEffect(() => {
     if (!markers.current || !candles.length) return;
