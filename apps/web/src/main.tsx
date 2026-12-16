@@ -9,6 +9,7 @@ import MarketsPage from "./pages/MarketsPage";
 import Docs from "./pages/Docs";
 
 import Intro from "./Intro";
+import { StoryModal } from "./Story";
 import { Footer, TopBar, useRoute } from "./ui";
 import "./styles.css";
 
@@ -55,6 +56,7 @@ function App() {
     <>
 
       <Intro />
+      <StoryModal />
       <TopBar route={route} />
       <main>
         {route.page === "home" && <Home />}

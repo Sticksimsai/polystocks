@@ -1,6 +1,14 @@
 import { useState } from "react";
 import type { Headline, Who } from "./api";
 import { Avatar, ago } from "./ui";
+import { openStory } from "./Story";
+
+type Listed = Headline & { person?: Who };
+const opener = (n: Listed, who?: Who, more?: Listed[]) => (e: React.MouseEvent) => {
+  if (e.metaKey || e.ctrlKey || e.shiftKey) return;
+  e.preventDefault();
+  openStory({ kind: "news", item: n, who, more });
+};
 
 /** Call / put / watch tag. */
 export function Tag({ c, short }: { c?: string; short?: boolean }) {
@@ -37,9 +45,9 @@ export function Thumb({ src, who, className, title, source }: { src?: string | n
 }
 
 /** Big lead story: image, tags over the image, headline and standfirst below. */
-export function NewsLead({ n, who, now }: { n: Headline; who?: Who; now: number }) {
+export function NewsLead({ n, who, now, more }: { n: Listed; who?: Who; now: number; more?: Listed[] }) {
   return (
-    <a className="nlead" href={n.url} target="_blank" rel="noreferrer">
+    <a className="nlead" href={n.url} target="_blank" rel="noreferrer" onClick={opener(n, who, more)}>
       <div className="nlead-media">
         <Thumb src={n.image} who={who} className="nimg" title={n.title} source={n.source} />
         <div className="nlead-tags">
@@ -57,9 +65,9 @@ export function NewsLead({ n, who, now }: { n: Headline; who?: Who; now: number 
 }
 
 /** Compact story: text on the left, square thumbnail on the right. */
-export function NewsRow({ n, who, now }: { n: Headline; who?: Who; now: number }) {
+export function NewsRow({ n, who, now, more }: { n: Listed; who?: Who; now: number; more?: Listed[] }) {
   return (
-    <a className="nrow2" href={n.url} target="_blank" rel="noreferrer">
+    <a className="nrow2" href={n.url} target="_blank" rel="noreferrer" onClick={opener(n, who, more)}>
       <div className="nrow2-b">
         <div className="nmeta"><Favicon domain={n.domain} source={n.source} size={14} />{n.source}<span>·</span>{ago(n.publishedAt, now)}{n.breaking && <span className="new">NEW</span>}</div>
         <div className="hl clamp3">{n.title}</div>

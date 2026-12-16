@@ -1,0 +1,250 @@
+import { useEffect, useRef, useSyncExternalStore } from "react";
+import type { Headline, PMarket, Post, Who } from "./api";
+import { Favicon, Tag, Thumb } from "./News";
+import { Avatar, Icon, Logo, ago, compactUsd, href } from "./ui";
+
+/* ------------------------------------------------------------------ *
+ * One pop-up for everything on the wire: news stories, Polymarket
+ * calls and X posts open here in Popstocks' own UI instead of sending
+ * people off-site. The original source stays credited at the bottom.
+ * ------------------------------------------------------------------ */
+
+type N = Headline & { person?: Who };
+type M = PMarket & { person?: Who };
+type P = Post & { person?: Who };
+export type Story =
+  | { kind: "news"; item: N; who?: Who; more?: N[] }
+  | { kind: "market"; item: M; who?: Who; more?: M[] }
+  | { kind: "post"; item: P; who?: Who; more?: P[] };
+
+let current: Story | null = null;
+const subs = new Set<() => void>();
+const emit = () => subs.forEach((f) => f());
+
+export function openStory(s: Story) {
+  current = s;
+  emit();
+}
+export function closeStory() {
+  current = null;
+  emit();
+}
+function useStory() {
+  return useSyncExternalStore((f) => { subs.add(f); return () => subs.delete(f); }, () => current);
+}
+
+/** Make any element open a story on click / Enter, without leaving the page. */
+export function storyProps(s: () => Story) {
+  return {
+    role: "button" as const,
+    tabIndex: 0,
+    onClick: (e: React.MouseEvent) => { if (e.metaKey || e.ctrlKey) return; e.preventDefault(); openStory(s()); },
+    onKeyDown: (e: React.KeyboardEvent) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openStory(s()); } },
+  };
+}
+
+const READ: Record<string, { t: string; b: string }> = {
+  call: { t: "Bullish read", b: "The AI desk scores this story as positive attention. Stories like this push the treasury towards long positions and bigger buybacks." },
+  put: { t: "Bearish read", b: "The AI desk scores this story as negative attention. Stories like this push the treasury towards hedges or short positions." },
+  watch: { t: "Neutral read", b: "The AI desk is tracking this story but it doesn't move the treasury on its own. It's weighed with the rest of the flow." },
+};
+
+export function StoryModal() {
+  const s = useStory();
+  const box = useRef<HTMLDivElement>(null);
+  const body = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!s) return;
+    const prev = document.activeElement as HTMLElement | null;
+    const on = (e: KeyboardEvent) => { if (e.key === "Escape") closeStory(); };
+    addEventListener("keydown", on);
+    const sw = innerWidth - document.documentElement.clientWidth;
+    document.documentElement.style.overflow = "hidden";
+    document.documentElement.style.paddingRight = sw ? `${sw}px` : "";
+    box.current?.focus();
+    return () => {
+      removeEventListener("keydown", on);
+      document.documentElement.style.overflow = "";
+      document.documentElement.style.paddingRight = "";
+      prev?.focus?.();
+    };
+  }, [!!s]);
+  useEffect(() => { body.current?.scrollTo({ top: 0 }); }, [s]);
+
+  if (!s) return null;
+  const who = s.who ?? s.item.person;
+  const label = s.kind === "news" ? "Popstocks Wire" : s.kind === "market" ? "Prediction call" : "Social pulse";
+  const ic = s.kind === "news" ? "news" : s.kind === "market" ? "chart" : "xlogo";
+
+  return (
+    <div className="sm-backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget) closeStory(); }}>
+      <div className="sm" role="dialog" aria-modal="true" aria-label={label} tabIndex={-1} ref={box}>
+        <header className="sm-top">
+          <span className="sm-brand"><Logo size={20} /><b>Popstocks</b><span className="sm-kind"><Icon name={ic} size={12} />{label}</span></span>
+          <button type="button" className="sm-x" onClick={closeStory} aria-label="Close"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M6 6l12 12M18 6L6 18" /></svg></button>
+        </header>
+        <div className="sm-body" ref={body}>
+          {s.kind === "news" && <NewsView s={s} who={who} />}
+          {s.kind === "market" && <MarketView s={s} who={who} />}
+          {s.kind === "post" && <PostView s={s} who={who} />}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function TokenStrip({ who, note }: { who?: Who; note: string }) {
+  if (!who) return null;
+  return (
+    <div className="sm-token">
+      <Avatar id={who.id} name={who.name} size={40} />
+      <div className="sm-token-t"><b>${who.ticker}</b><span>{who.name} · {note}</span></div>
+      <a className="btn btn-white sm-trade" href={href.terminal(who.id)} onClick={() => closeStory()}>Trade ${who.ticker}<Icon name="right" size={15} /></a>
+    </div>
+  );
+}
+
+function Source({ label, url, name }: { label: string; url: string; name: string }) {
+  return (
+    <footer className="sm-src">
+      <span>{label} <b>{name}</b></span>
+      <a href={url} target="_blank" rel="noreferrer">Open original <Icon name="ext" size={12} /></a>
+    </footer>
+  );
+}
+
+function NewsView({ s, who }: { s: Extract<Story, { kind: "news" }>; who?: Who }) {
+  const n = s.item;
+  const now = Date.now();
+  const r = READ[n.call ?? "watch"]!;
+  const more = (s.more ?? []).filter((m) => m.url !== n.url && (!who || !m.person || m.person.id === who.id)).slice(0, 4);
+  return (
+    <>
+      <div className="sm-media">
+        <Thumb src={n.image} who={who} className="nimg" title={n.title} source={n.source} />
+        <div className="nlead-tags">{n.breaking && <span className="brk-chip"><span className="dot" />BREAKING</span>}<Tag c={n.call} /></div>
+      </div>
+      <div className="sm-pad">
+        <div className="nmeta"><Favicon domain={n.domain} source={n.source} />{n.source}<span>·</span>{ago(n.publishedAt, now)}<span>·</span>{new Date(n.publishedAt).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</div>
+        <h2 className="sm-h">{n.title}</h2>
+        {n.summary ? <p className="sm-lede">{n.summary}</p> : <p className="sm-lede muted">No summary from the publisher. Open the original for the full story.</p>}
+
+        <div className={`sm-read ${n.call ?? "watch"}`}>
+          <div className="sm-read-h"><span className="sm-read-k">AI desk</span><Tag c={n.call} /></div>
+          <b>{r.t}</b>
+          <p>{r.b}</p>
+        </div>
+
+        <TokenStrip who={who} note="tracked by this story" />
+
+        {more.length > 0 && (
+          <div className="sm-more">
+            <h4>More on ${who?.ticker ?? "this"}</h4>
+            <ul>
+              {more.map((m, i) => (
+                <li key={i} {...storyProps(() => ({ ...s, item: m }))}>
+                  <Thumb src={m.image} who={who} className="sm-more-img" title={m.title} source={m.source} />
+                  <div><div className="nmeta"><Favicon domain={m.domain} source={m.source} size={13} />{m.source}<span>·</span>{ago(m.publishedAt, now)}</div><div className="hl clamp2">{m.title}</div></div>
+                  <Tag c={m.call} short />
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </div>
+      <Source label="Reported by" name={n.source} url={n.url} />
+    </>
+  );
+}
+
+function MarketView({ s, who }: { s: Extract<Story, { kind: "market" }>; who?: Who }) {
+  const m = s.item;
+  const binary = m.outcomes.length === 2 && /^(yes|no)$/i.test(m.outcomes[0]!.name);
+  const yes = m.outcomes[0]?.prob ?? 0;
+  const lead = [...m.outcomes].sort((a, b) => b.prob - a.prob)[0];
+  const ends = m.endDate ? new Date(m.endDate) : null;
+  const days = ends ? Math.ceil((ends.getTime() - Date.now()) / 86_400_000) : null;
+  const more = (s.more ?? []).filter((x) => x.question !== m.question && (!who || !x.person || x.person.id === who.id)).slice(0, 4);
+  return (
+    <>
+      <div className="sm-pad">
+        <div className="sm-mhead">
+          {m.image && <img className="sm-mimg" src={m.image} alt="" referrerPolicy="no-referrer" onError={(e) => { (e.target as HTMLImageElement).style.display = "none"; }} />}
+          <h2 className="sm-h">{m.question}</h2>
+        </div>
+
+        {binary ? (
+          <div className="sm-yn">
+            <div className="sm-ring" style={{ ["--p" as string]: yes }}><b className="num">{Math.round(yes * 100)}%</b><small>chance</small></div>
+            <div className="sm-yn-b">
+              <div className="sm-ob y" style={{ ["--w" as string]: `${yes * 100}%` }}><span>Yes</span><b className="num">{Math.round(yes * 100)}¢</b></div>
+              <div className="sm-ob n" style={{ ["--w" as string]: `${(1 - yes) * 100}%` }}><span>No</span><b className="num">{Math.round((1 - yes) * 100)}¢</b></div>
+            </div>
+          </div>
+        ) : (
+          <div className="sm-outs">
+            {m.outcomes.slice(0, 8).map((o) => (
+              <div key={o.name} className={`sm-ob${o === lead ? " lead" : ""}`} style={{ ["--w" as string]: `${Math.max(1.5, o.prob * 100)}%` }}><span className="clamp1">{o.name}</span><b className="num">{o.prob < 0.01 ? "<1" : Math.round(o.prob * 100)}%</b></div>
+            ))}
+          </div>
+        )}
+
+        <div className="sm-stats">
+          <div><span>Volume</span><b className="num">{compactUsd(m.volumeUsd)}</b></div>
+          <div><span>24h volume</span><b className="num">{compactUsd(m.volume24hUsd)}</b></div>
+          <div><span>Resolves</span><b className="num">{ends ? ends.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "Open"}</b>{days != null && days >= 0 && <small>{days === 0 ? "today" : `in ${days}d`}</small>}</div>
+        </div>
+
+        <div className="sm-read watch">
+          <div className="sm-read-h"><span className="sm-read-k">AI desk</span><span className="cp watch">ODDS</span></div>
+          <b>{binary ? `Market says ${Math.round(yes * 100)}% yes` : `Favourite: ${lead?.name} at ${Math.round((lead?.prob ?? 0) * 100)}%`}</b>
+          <p>The AI desk reads prediction-market odds alongside the news. Sharp moves in calls like this one feed into how the treasury positions around {who?.name ?? "this name"}.</p>
+        </div>
+
+        <TokenStrip who={who} note="linked to this call" />
+
+        {more.length > 0 && (
+          <div className="sm-more">
+            <h4>More calls on ${who?.ticker ?? "this"}</h4>
+            <ul>
+              {more.map((x, i) => {
+                const p = x.outcomes[0];
+                return (
+                  <li key={i} {...storyProps(() => ({ ...s, item: x }))}>
+                    {x.image ? <img className="sm-more-img sq" src={x.image} alt="" referrerPolicy="no-referrer" /> : <span className="sm-more-img sq" />}
+                    <div><div className="hl clamp2">{x.question}</div><div className="nmeta">{compactUsd(x.volumeUsd)} vol</div></div>
+                    <span className="odds-pill num">{p ? `${Math.round(p.prob * 100)}%` : "—"}</span>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        )}
+      </div>
+      <Source label="Odds from" name="Polymarket" url={m.url} />
+    </>
+  );
+}
+
+function PostView({ s, who }: { s: Extract<Story, { kind: "post" }>; who?: Who }) {
+  const p = s.item;
+  return (
+    <>
+      <div className="sm-pad">
+        <div className="sm-post-h">
+          {p.avatar ? <img src={p.avatar} alt="" width={44} height={44} style={{ borderRadius: "50%" }} /> : who ? <Avatar id={who.id} name={who.name} size={44} /> : null}
+          <div><b>{p.author}</b><span className="muted">@{p.handle} · {ago(p.createdAt)}</span></div>
+        </div>
+        <p className="sm-post">{p.text}</p>
+        <div className="sm-stats">
+          <div><span>Likes</span><b className="num">{p.likes.toLocaleString()}</b></div>
+          <div><span>Reposts</span><b className="num">{p.reposts.toLocaleString()}</b></div>
+          <div><span>Posted</span><b className="num">{new Date(p.createdAt).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</b></div>
+        </div>
+        <TokenStrip who={who} note="mentioned in this post" />
+      </div>
+      <Source label="Posted on" name="X" url={p.url} />
+    </>
+  );
+}

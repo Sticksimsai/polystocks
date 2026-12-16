@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { fetchSubjects, type Post, type SubjectRow, type Who, type Wire } from "../api";
+import { openStory } from "../Story";
 import { candles, stats } from "../demo";
 import Markets from "../Markets";
 import { PMCard } from "./Terminal";
@@ -163,9 +164,9 @@ function LiveWire({ rows, wire }: { rows: SubjectRow[]; wire: Live<Wire> }) {
             const rest = list.filter((_, i) => i !== li).slice(0, 23);
             return (
               <div className="wire-news" aria-live="polite">
-                <NewsLead n={lead} who={lead.person} now={now} />
+                <NewsLead n={lead} who={lead.person} now={now} more={w.news} />
                 <ul className="list scroll">
-                  {rest.map((n, i) => <li key={`${n.url}${i}`}><NewsRow n={n} who={n.person} now={now} /></li>)}
+                  {rest.map((n, i) => <li key={`${n.url}${i}`}><NewsRow n={n} who={n.person} now={now} more={w.news} /></li>)}
                 </ul>
               </div>
             );
@@ -178,7 +179,7 @@ function LiveWire({ rows, wire }: { rows: SubjectRow[]; wire: Live<Wire> }) {
           <div className="card-head"><h3><span className="ico-sq"><Icon name="chart" size={14} /></span>Polymarket</h3><span className="muted" style={{ fontSize: 13 }}>Live odds</span></div>
           <ul className="list scroll">
             {w ? f(w.markets).map((m, i) => (
-              <li key={i} className="pm-li"><PMCard m={m} who={`$${m.person.ticker}`} /></li>
+              <li key={i} className="pm-li"><PMCard m={m} who={`$${m.person.ticker}`} person={m.person} more={w.markets} /></li>
             )) : <li><Skel rows={6} /></li>}
             {w && !f(w.markets).length && <li className="empty">No open markets right now.</li>}
           </ul>
@@ -187,7 +188,7 @@ function LiveWire({ rows, wire }: { rows: SubjectRow[]; wire: Live<Wire> }) {
         <div className="card spot reveal d3">
           <div className="card-head"><h3><span className="ico-sq"><Icon name="xlogo" size={13} /></span>Posts on X</h3><span className="muted" style={{ fontSize: 13 }}>{w?.xEnabled ? "Live" : "Not connected"}</span></div>
           <ul className="list scroll">
-            {w?.xEnabled ? f(w.posts).map((p) => <li key={p.id}><PostCard p={p} who={p.person} now={now} /></li>) : w ? (
+            {w?.xEnabled ? f(w.posts).map((p) => <li key={p.id}><PostCard p={p} who={p.person} now={now} more={w.posts} /></li>) : w ? (
               <li className="empty"><Icon name="xlogo" size={26} /><div style={{ marginTop: 10 }}>The X feed switches on when an X API key is added to the server.</div></li>
             ) : <li><Skel rows={6} /></li>}
             {w?.xEnabled && !f(w.posts).length && <li className="empty">No posts in the last week.</li>}
@@ -198,9 +199,9 @@ function LiveWire({ rows, wire }: { rows: SubjectRow[]; wire: Live<Wire> }) {
   );
 }
 
-function PostCard({ p, who, now, compact }: { p: Post; who: Who; now: number; compact?: boolean }) {
+function PostCard({ p, who, now, compact, more }: { p: Post; who: Who; now: number; compact?: boolean; more?: Post[] }) {
   return (
-    <a href={p.url} target="_blank" rel="noreferrer" style={{ display: "block" }}>
+    <a href={p.url} target="_blank" rel="noreferrer" style={{ display: "block" }} onClick={(e) => { if (e.metaKey || e.ctrlKey) return; e.preventDefault(); openStory({ kind: "post", item: p, who, more }); }}>
       <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
         {p.avatar ? <img src={p.avatar} alt="" width={28} height={28} style={{ borderRadius: "50%" }} /> : <Avatar id={who.id} name={who.name} size={28} />}
         <div style={{ lineHeight: 1.2, minWidth: 0 }}>
@@ -230,7 +231,7 @@ function Marquee({ wire }: { wire: Wire | null }) {
           {loop.map((n, i) => {
             const c = n.call ?? "watch";
             return (
-              <a key={i} className="item" href={n.url} target="_blank" rel="noreferrer" aria-hidden={i >= items.length ? true : undefined} tabIndex={i >= items.length ? -1 : undefined}>
+              <a key={i} className="item" href={n.url} target="_blank" rel="noreferrer" onClick={(e) => { if (e.metaKey || e.ctrlKey) return; e.preventDefault(); openStory({ kind: "news", item: n, who: n.person, more: items }); }} aria-hidden={i >= items.length ? true : undefined} tabIndex={i >= items.length ? -1 : undefined}>
                 <span className={`cp ${c}`}>{c === "call" ? "CALL ▲" : c === "put" ? "PUT ▼" : "WATCH"}</span>
                 <span className="t">${n.person.ticker}</span>
                 <span className="h">{n.title}</span>

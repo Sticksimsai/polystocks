@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { fetchBuybacks, fetchSubject, fetchTrades, type Buyback, type SubjectDetail, type Trade } from "../api";
+import { type Who, fetchBuybacks, fetchSubject, fetchTrades, type Buyback, type SubjectDetail, type Trade } from "../api";
 import Chart, { type ChartMode } from "../Chart";
 import { SUPPLY, candles as makeCandles, holders as makeHolders, person, rng, stats as makeStats, swap, swaps as makeSwaps, type Swap } from "../demo";
 import { useSignals } from "../hooks";
 import { NewsLead, NewsRow } from "../News";
+import { openStory } from "../Story";
 import {
   Avatar, DemoNote, Icon, ago, compact, compactUsd, href, pct, price, signedUsd, sol, usd, useCountdown, useNow,
 } from "../ui";
@@ -213,7 +214,7 @@ export default function Terminal({ id }: { id: string }) {
               <span><b className="up num">{calls}</b> Calls</span><span><b className="num">{watch}</b> Watch</span><span><b className="down num">{puts}</b> Puts</span>
             </div>
             {s?.markets[0] && (
-              <a className="topodds" href={s.markets[0].url} target="_blank" rel="noreferrer">
+              <a className="topodds" href={s.markets[0].url} target="_blank" rel="noreferrer" onClick={(e) => { if (e.metaKey || e.ctrlKey) return; e.preventDefault(); openStory({ kind: "market", item: s.markets[0]!, who: s.person, more: s.markets }); }}>
                 <span className="muted sm">Top Polymarket market</span>
                 <span className="clamp2" style={{ fontWeight: 500, fontSize: 14 }}>{s.markets[0].question}</span>
                 <span className="odds-pill num">{s.markets[0].outcomes[0]?.name} {Math.round((s.markets[0].outcomes[0]?.prob ?? 0) * 100)}%</span>
@@ -405,9 +406,9 @@ function NewsList({ s, loading, now }: { s: S; loading: boolean; now: number }) 
   const who = { id: s.person.id, name: s.person.name, ticker: s.person.ticker };
   return (
     <div className="newsgrid">
-      <div className="newsgrid-lead"><NewsLead n={lead!} who={who} now={now} /></div>
+      <div className="newsgrid-lead"><NewsLead n={lead!} who={who} now={now} more={s.news} /></div>
       <ul className="list newsgrid-list">
-        {rest.map((n, i) => <li key={i}><NewsRow n={n} who={who} now={now} /></li>)}
+        {rest.map((n, i) => <li key={i}><NewsRow n={n} who={who} now={now} more={s.news} /></li>)}
       </ul>
     </div>
   );
@@ -418,17 +419,17 @@ function OddsList({ s, loading }: { s: S; loading: boolean }) {
   if (!s.markets.length) return <div className="empty">No open Polymarket markets about {s.person.name} right now.</div>;
   return (
     <div className="pm-grid">
-      {s.markets.map((m, i) => <PMCard key={i} m={m} />)}
+      {s.markets.map((m, i) => <PMCard key={i} m={m} person={s.person} more={s.markets} />)}
     </div>
   );
 }
 
-export function PMCard({ m, who }: { m: NonNullable<S>["markets"][number]; who?: string }) {
+export function PMCard({ m, who, person, more }: { m: NonNullable<S>["markets"][number]; who?: string; person?: Who; more?: NonNullable<S>["markets"] }) {
   const top = m.outcomes.slice(0, 3);
   const binary = m.outcomes.length === 2 && /^(yes|no)$/i.test(m.outcomes[0]!.name);
   const yes = m.outcomes[0]?.prob ?? 0;
   return (
-    <a className="pm" href={m.url} target="_blank" rel="noreferrer">
+    <a className="pm" href={m.url} target="_blank" rel="noreferrer" onClick={(e) => { if (e.metaKey || e.ctrlKey) return; e.preventDefault(); openStory({ kind: "market", item: m, who: person, more }); }}>
       <div className="pm-h">
         {m.image ? <img className="pm-img" src={m.image} alt="" loading="lazy" referrerPolicy="no-referrer" onError={(e) => { (e.target as HTMLImageElement).style.display = "none"; }} /> : null}
         <span className="pm-q clamp2">{m.question}</span>
@@ -466,7 +467,7 @@ function PostsList({ s, loading, now }: { s: S; loading: boolean; now: number })
     <ul className="list">
       {s.posts.map((t) => (
         <li key={t.id}>
-          <a href={t.url} target="_blank" rel="noreferrer" style={{ display: "block" }}>
+          <a href={t.url} target="_blank" rel="noreferrer" style={{ display: "block" }} onClick={(e) => { if (e.metaKey || e.ctrlKey) return; e.preventDefault(); openStory({ kind: "post", item: t, who: s.person, more: s.posts }); }}>
             <div className="muted sm"><strong style={{ color: "var(--text)" }}>{t.author}</strong> @{t.handle} · {ago(t.createdAt, now)}</div>
             <div style={{ marginTop: 6, whiteSpace: "pre-wrap" }}>{t.text}</div>
             <div className="muted num sm" style={{ marginTop: 6 }}>{t.likes.toLocaleString()} likes · {t.reposts.toLocaleString()} reposts</div>
