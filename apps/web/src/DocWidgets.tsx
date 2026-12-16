@@ -69,23 +69,23 @@ export function Loop() {
   }, [on]);
   const R = 120, c = 160;
   return (
-    <figure className="loop" ref={ref}>
+    <figure className="dloop" ref={ref}>
       <svg viewBox="0 0 320 320" role="img" aria-label={`The loop: ${LOOP.join(", then ")}, then back to trading.`}>
-        <circle cx={c} cy={c} r={R} className="loop-ring" />
-        <circle cx={c} cy={c} r={R} className="loop-run" pathLength={LOOP.length} strokeDasharray={`1 ${LOOP.length}`} strokeDashoffset={-i + 0.5}
+        <circle cx={c} cy={c} r={R} className="dloop-ring" />
+        <circle cx={c} cy={c} r={R} className="dloop-run" pathLength={LOOP.length} strokeDasharray={`1 ${LOOP.length}`} strokeDashoffset={-i + 0.5}
           transform={`rotate(-90 ${c} ${c})`} />
         {LOOP.map((l, k) => {
           const a = (k / LOOP.length) * Math.PI * 2 - Math.PI / 2;
           const x = c + Math.cos(a) * R, y = c + Math.sin(a) * R;
           return (
-            <g key={l} className={`loop-n${k === i ? " on" : ""}`}>
+            <g key={l} className={`dloop-n${k === i ? " on" : ""}`}>
               <circle cx={x} cy={y} r="9" />
               <text x={x + (Math.cos(a) >= 0 ? 16 : -16)} y={y + 4} textAnchor={Math.abs(Math.cos(a)) < 0.2 ? "middle" : Math.cos(a) > 0 ? "start" : "end"} dy={Math.abs(Math.cos(a)) < 0.2 ? (Math.sin(a) < 0 ? -16 : 22) : 0}>{l}</text>
             </g>
           );
         })}
-        <text x={c} y={c - 4} textAnchor="middle" className="loop-c">{LOOP[i]}</text>
-        <text x={c} y={c + 18} textAnchor="middle" className="loop-s">step {i + 1} of {LOOP.length}</text>
+        <text x={c} y={c - 4} textAnchor="middle" className="dloop-c">{LOOP[i]}</text>
+        <text x={c} y={c + 18} textAnchor="middle" className="dloop-s">step {i + 1} of {LOOP.length}</text>
       </svg>
     </figure>
   );

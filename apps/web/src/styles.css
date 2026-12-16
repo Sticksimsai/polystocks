@@ -1254,7 +1254,7 @@ a.chip:hover { color: var(--text); border-color: var(--c-line2); }
 /* fee flow */
 .ff { margin: 22px 0 26px; padding: 18px; border-radius: 16px; border: 1px solid var(--line-2); background: radial-gradient(120% 140% at 0% 0%, #151515, #0b0b0b); }
 .ff svg { width: 100%; height: auto; display: block; }
-.ff figcaption, .loop + figcaption { margin-top: 10px; font-size: 13px; color: var(--muted); }
+.ff figcaption, .dloop + figcaption { margin-top: 10px; font-size: 13px; color: var(--muted); }
 .ff-node rect { fill: #161616; stroke: #2c2c2c; }
 .ff-node.t rect { stroke: #338ced; } .ff-node.l rect { stroke: #e76624; } .ff-node.p rect { stroke: #00a888; } .ff-node.muted rect { stroke: #d28e05; }
 .ff-node { opacity: 0; transform-box: fill-box; transition: opacity .5s ease; }
@@ -1266,16 +1266,16 @@ a.chip:hover { color: var(--text); border-color: var(--c-line2); }
 .ff.on .ff-wire { animation: ffFlow 1.2s linear infinite; }
 @keyframes ffFlow { to { stroke-dashoffset: -28; } }
 /* loop */
-.loop { margin: 22px auto 26px; max-width: 360px; }
-.loop svg { width: 100%; height: auto; overflow: visible; }
-.loop-ring { fill: none; stroke: #222; stroke-width: 2; }
-.loop-run { fill: none; stroke: #f4f4f2; stroke-width: 3; stroke-linecap: round; transition: stroke-dashoffset .9s cubic-bezier(.22,1,.36,1); }
-.loop-n circle { fill: #1a1a1a; stroke: #3a3a3a; stroke-width: 2; transition: all .4s; }
-.loop-n text { fill: #8a8a85; font: 500 11.5px Inter, sans-serif; transition: fill .3s; }
-.loop-n.on circle { fill: #f4f4f2; stroke: #f4f4f2; r: 11; }
-.loop-n.on text { fill: #f4f4f2; }
-.loop-c { fill: #f4f4f2; font: 600 18px "Inter Tight", Inter, sans-serif; }
-.loop-s { fill: #77776f; font: 500 11px Inter, sans-serif; }
+.dloop { margin: 22px auto 26px; max-width: 360px; }
+.dloop svg { width: 100%; height: auto; overflow: visible; }
+.dloop-ring { fill: none; stroke: #222; stroke-width: 2; }
+.dloop-run { fill: none; stroke: #f4f4f2; stroke-width: 3; stroke-linecap: round; transition: stroke-dashoffset .9s cubic-bezier(.22,1,.36,1); }
+.dloop-n circle { fill: #1a1a1a; stroke: #3a3a3a; stroke-width: 2; transition: all .4s; }
+.dloop-n text { fill: #8a8a85; font: 500 11.5px Inter, sans-serif; transition: fill .3s; }
+.dloop-n.on circle { fill: #f4f4f2; stroke: #f4f4f2; r: 11; }
+.dloop-n.on text { fill: #f4f4f2; }
+.dloop-c { fill: #f4f4f2; font: 600 18px "Inter Tight", Inter, sans-serif; }
+.dloop-s { fill: #77776f; font: 500 11px Inter, sans-serif; }
 /* calculators */
 .calc { margin: 22px 0 26px; padding: 18px 20px; border-radius: 16px; border: 1px solid var(--line-2); background: #0e0e0e; }
 .calc-h { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
@@ -1320,3 +1320,8 @@ a.chip:hover { color: var(--text); border-color: var(--c-line2); }
 .clog-i h3 { margin: 0 0 6px; font-size: 17px; }
 @media (max-width: 720px) { .calc-2 { grid-template-columns: 1fr; } .clog::before, .clog-i::before { display: none; } .clog-i { grid-template-columns: 1fr; gap: 4px; } .clog-d { text-align: left; } }
 .doc .calc-rows { padding-left: 0; margin: 0; }
+
+/* hero loop: pins carry the event colour as an accent bar */
+.pin { border-left: 3px solid var(--tone, rgba(10,10,10,.2)); transition: opacity .35s ease; }
+.pin-buyback .pin-tag.up { color: #1a1204; background: #f2a600; }
+.loop-flow-labels span.on { color: #b07405; }
