@@ -1410,3 +1410,89 @@ img.sm-more-img { object-fit: cover; }
 .sm-video-off img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; filter: brightness(.4) blur(2px); transform: scale(1.04); }
 .sm-video-msg { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; text-align: center; padding: 24px; color: #fff; }
 .sm-video-msg b { font-size: 15px; font-weight: 600; }
+
+/* ───────── Polymarket: badge, odds ring, odds charts ───────── */
+.pmlogo { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: #cfd6e6; white-space: nowrap; }
+.pmlogo img { border-radius: 4px; display: block; }
+.pmlogo-f { display: inline-grid; place-items: center; border-radius: 4px; background: #2e5cff; color: #fff; font-weight: 700; }
+.oring { position: relative; display: inline-grid; place-items: center; flex: none; }
+.oring svg { position: absolute; inset: 0; }
+.oring-t { position: relative; display: flex; flex-direction: column; align-items: center; line-height: 1; }
+.oring-t b { font: 600 13px var(--display); letter-spacing: -.02em; }
+.oring-t small { font-size: 8.5px; color: var(--muted); margin-top: 3px; text-transform: lowercase; }
+.oring-t small:empty { display: none; }
+.oring.big .oring-t b { font-size: 26px; } .oring.big .oring-t small { font-size: 11.5px; margin-top: 5px; }
+.oring[style*="width: 30px"] .oring-t b, .oring[style*="width: 34px"] .oring-t b { font-size: 8.5px; }
+.oring[style*="width: 40px"] .oring-t b { font-size: 10px; }
+.pmove { display: inline-flex; align-items: center; gap: 3px; font-size: 11px; font-weight: 600; padding: 2px 7px; border-radius: 99px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.pmove small { color: var(--muted); font-weight: 500; }
+.pmove.up { color: var(--up); background: rgba(74,222,128,.1); } .pmove.down { color: var(--down); background: rgba(248,113,113,.1); } .pmove.flat { color: var(--muted); background: rgba(255,255,255,.05); }
+.pspark { display: block; width: 100%; overflow: visible; }
+.pspark-l { stroke-dasharray: 1; stroke-dashoffset: 1; animation: psDraw 1.3s cubic-bezier(.4,0,.2,1) forwards; }
+.pspark-a { opacity: 0; animation: psFade .8s .5s ease forwards; }
+@keyframes psDraw { to { stroke-dashoffset: 0; } }
+@keyframes psFade { to { opacity: 1; } }
+
+/* cards */
+.pm { gap: 12px; padding: 16px; border-radius: 16px; background: linear-gradient(180deg, #141416, #0f0f10); border: 1px solid var(--line-2, #262626); }
+.pm-h { align-items: flex-start; gap: 12px; }
+.pm-img { border-radius: 10px; object-fit: cover; background: #1a1a1d; flex: none; }
+.pm-img-fb { display: inline-grid; place-items: center; background: #15192a; border: 1px solid #222a44; }
+.pm-q { font: 600 14.5px/1.35 var(--display); letter-spacing: -.01em; padding-top: 2px; }
+.pm-chart { position: relative; min-height: 8px; }
+.pm-chart .pmove { position: absolute; top: -2px; left: 0; }
+.pm-chart:has(.pspark) { padding-top: 18px; }
+.pm-chart:not(:has(.pspark)) .pmove { position: static; }
+.pm-yn span, .tm-yn span { height: 38px; display: flex; align-items: center; justify-content: center; gap: 6px; border-radius: 10px; font-size: 13px; font-weight: 600; transition: background .2s, transform .2s; }
+.pm-yn .y, .tm-yn .y { color: var(--up); background: rgba(74,222,128,.1); } .pm-yn .n, .tm-yn .n { color: var(--down); background: rgba(248,113,113,.1); }
+.pm:hover .pm-yn .y, .tm:hover .tm-yn .y { background: rgba(74,222,128,.18); } .pm:hover .pm-yn .n, .tm:hover .tm-yn .n { background: rgba(248,113,113,.18); }
+.tm-yn { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0; }
+.pm-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--c); flex: none; box-shadow: 0 0 0 3px color-mix(in srgb, var(--c) 18%, transparent); }
+.pm-o { display: flex; align-items: center; gap: 8px; padding: 7px 10px; border-radius: 9px; background: #18181b; }
+.pm-o::before, .pm-o:first-child::before { background: color-mix(in srgb, var(--c) 16%, transparent); }
+.pm-o span.clamp1 { flex: 1; min-width: 0; }
+.pm-o .pmove { padding: 1px 6px; font-size: 10.5px; }
+.pm-f { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-top: auto; padding-top: 10px; border-top: 1px solid rgba(255,255,255,.06); font-size: 12px; color: var(--muted); }
+.pm-f .pmlogo { margin-right: auto; }
+.pm-who { color: var(--text); font-weight: 600; }
+
+.tm { gap: 12px; background: linear-gradient(180deg, #141416, #0f0f10); }
+.tm-h { align-items: flex-start; min-height: 58px; }
+.tm-q { flex: 1; font-size: 14.5px; padding-top: 2px; }
+.tm-outs div { position: relative; overflow: hidden; display: flex; align-items: center; gap: 8px; z-index: 0; }
+.tm-outs div::before { content: ""; position: absolute; inset: 0; width: var(--w); background: color-mix(in srgb, var(--c) 16%, transparent); z-index: -1; animation: smBar .9s var(--ease) both; transform-origin: left; }
+.tm-outs span.clamp1 { flex: 1; }
+.tm-f { font-size: 12px; }
+.tm-f .pmlogo { color: #cfd6e6; }
+
+/* fund feature + token page */
+.mkf-sig .oring { margin-left: auto; }
+.topodds { display: flex; flex-direction: column; gap: 10px; }
+.topodds-h { display: flex; align-items: center; justify-content: space-between; }
+.topodds-b { display: flex; align-items: center; gap: 12px; } .topodds-b .clamp2 { flex: 1; }
+
+/* pop-up */
+.sm-mhead { align-items: flex-start; }
+.sm-mhead > div { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.pchart { margin: 18px 0 6px; padding: 14px 14px 8px; border-radius: 14px; background: #111113; border: 1px solid rgba(255,255,255,.06); }
+.pchart-key { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; font-size: 12.5px; color: #cfcfca; margin-bottom: 8px; }
+.pchart-key span { display: inline-flex; align-items: center; gap: 6px; }
+.pchart-key i { width: 10px; height: 3px; border-radius: 2px; }
+.pchart-key b { color: var(--text); }
+.pchart-range { margin-left: auto; color: var(--muted); font-size: 11.5px; }
+.pchart-plot { position: relative; }
+.pchart-plot svg { display: block; width: 100%; height: auto; touch-action: none; cursor: crosshair; }
+.pchart-ax { fill: #77777d; font-size: 11px; font-family: var(--sans, Inter, system-ui); }
+.pchart-now { animation: psPulse 2s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+@keyframes psPulse { 50% { transform: scale(1.35); } }
+.pchart-tip { position: absolute; top: 6px; pointer-events: none; min-width: 150px; padding: 8px 10px; border-radius: 10px; background: rgba(20,20,22,.96); border: 1px solid #2c2c30; box-shadow: 0 12px 30px -12px #000; font-size: 12px; display: grid; gap: 4px; z-index: 2; }
+.pchart-tip-d { color: var(--muted); font-size: 11px; }
+.pchart-tip div:not(.pchart-tip-d) { display: flex; align-items: center; gap: 6px; } .pchart-tip i { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+.pchart-tip span { flex: 1; min-width: 0; } .pchart-tip b { font-variant-numeric: tabular-nums; }
+.pchart-empty { margin: 16px 0 4px; padding: 18px; border-radius: 12px; background: #111113; color: var(--muted); font-size: 13px; text-align: center; }
+.sm-ob { gap: 10px; justify-content: flex-start; }
+.sm-ob span.clamp1 { flex: 1; min-width: 0; }
+.sm-outs .sm-ob::before { background: color-mix(in srgb, var(--c, #5a5a5e) 18%, transparent); }
+.sm-outs .sm-ob.lead b { color: var(--text); }
+.sm-more li .oring { margin-left: auto; }
+@media (prefers-reduced-motion: reduce) { .pspark-l { animation: none; stroke-dashoffset: 0; } .pspark-a { animation: none; opacity: 1; } .pchart-now { animation: none; } }

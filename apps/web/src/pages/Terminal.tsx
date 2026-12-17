@@ -5,6 +5,7 @@ import FundTicket from "../FundTicket";
 import { useSignals } from "../hooks";
 import { FUND_ID, FUND_NAME, FUND_TICKER, feeParts, solscan, toCandles, useBuybacks, useFund, useFundChart, useLiquidity, useTrades, type LiquidityAdd, type LiveFund } from "../lib/fund";
 import { NewsList, OddsList, PostsList } from "../Signals";
+import { OddsRing, OddsSpark, PMLogo } from "../Polymarket";
 import { openStory } from "../Story";
 import { Avatar, Icon, ago, compact, compactUsd, href, odds, pct, price, signedUsd, sol, usd, useCountdown, useNow } from "../ui";
 
@@ -163,9 +164,12 @@ function FundPage() {
             </div>
             {s?.markets[0] && (
               <a className="topodds" href={s.markets[0].url} target="_blank" rel="noreferrer" onClick={(e) => { if (e.metaKey || e.ctrlKey) return; e.preventDefault(); openStory({ kind: "market", item: s.markets[0]!, who: s.person, more: s.markets }); }}>
-                <span className="muted sm">Top Polymarket market</span>
-                <span className="clamp2" style={{ fontWeight: 500, fontSize: 14 }}>{s.markets[0].question}</span>
-                <span className="odds-pill num">{s.markets[0].outcomes[0]?.name} {odds(s.markets[0].outcomes[0]?.prob ?? 0)}%</span>
+                <span className="topodds-h"><PMLogo size={14} /><span className="muted sm">Top market</span></span>
+                <span className="topodds-b">
+                  <span className="clamp2" style={{ fontWeight: 500, fontSize: 14 }}>{s.markets[0].question}</span>
+                  <OddsRing p={s.markets[0].outcomes[0]?.prob ?? 0} size={46} stroke={4} label={s.markets[0].outcomes[0]?.name.slice(0, 10) ?? ""} />
+                </span>
+                <OddsSpark m={s.markets[0]} h={36} />
               </a>
             )}
           </section>

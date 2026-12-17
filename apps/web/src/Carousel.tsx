@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import type { Video, Wire } from "./api";
 import { Favicon, Tag, Thumb } from "./News";
+import { MarketImg } from "./Signals";
+import { Move, OddsRing, OddsSpark, PMLogo, charted, isBinary } from "./Polymarket";
 import { openStory } from "./Story";
 import { Avatar, Icon, ago, compact, compactUsd, odds, useNow } from "./ui";
 
@@ -211,23 +213,27 @@ export function Trending({ wire }: { wire: Wire | null }) {
         <Carousel id="tr-mkts" kicker={<><Icon name="chart" size={12} />Most traded today</>} title="Trending markets" sub="Prediction markets on our names, ranked by 24h volume." items={markets} min={270} auto={7000}
           render={(m) => {
             const yes = m.outcomes[0];
-            const binary = m.outcomes.length === 2 && /^(yes|no)$/i.test(m.outcomes[0]!.name);
+            const binary = isBinary(m);
             return (
               <button type="button" className="tm" onClick={() => openStory({ kind: "market", item: m, who: m.person, more: wire.markets })}>
                 <div className="tm-h">
-                  {m.image ? <img src={m.image} alt="" referrerPolicy="no-referrer" loading="lazy" onError={(e) => { (e.target as HTMLImageElement).style.visibility = "hidden"; }} /> : <span className="tm-ph" />}
+                  <MarketImg src={m.image} size={46} />
                   <span className="tm-q clamp3">{m.question}</span>
+                  {binary && <OddsRing p={yes?.prob ?? 0} size={56} />}
+                </div>
+                <div className="pm-chart tm-chart">
+                  <OddsSpark m={m} h={48} />
+                  {binary && <Move d={yes?.change7d} />}
                 </div>
                 {binary ? (
-                  <div className="tm-bin">
-                    <div className="tm-bar"><i style={{ width: `${(yes?.prob ?? 0) * 100}%` }} /></div>
-                    <div className="tm-yn"><span className="up">Yes {odds(yes?.prob ?? 0)}%</span><span className="down">No {odds(1 - (yes?.prob ?? 0))}%</span></div>
-                  </div>
+                  <div className="tm-yn"><span className="y">Yes <b className="num">{odds(yes?.prob ?? 0)}¢</b></span><span className="n">No <b className="num">{odds(1 - (yes?.prob ?? 0))}¢</b></span></div>
                 ) : (
-                  <div className="tm-outs">{m.outcomes.slice(0, 2).map((o) => <div key={o.name}><span className="clamp1">{o.name}</span><b className="num">{odds(o.prob)}%</b></div>)}</div>
+                  <div className="tm-outs">{charted(m).slice(0, 2).map((o) => (
+                    <div key={o.name} style={{ ["--c" as string]: o.color, ["--w" as string]: `${Math.max(2, o.prob * 100)}%` }}><i className="pm-dot" /><span className="clamp1">{o.name}</span><b className="num">{odds(o.prob)}%</b></div>
+                  ))}</div>
                 )}
                 <div className="tm-f">
-                  <span><Avatar id={m.person.id} name={m.person.name} size={18} />${m.person.ticker}</span>
+                  <PMLogo />
                   <span className="num">{compactUsd(m.volume24hUsd)} <small>24h</small></span>
                 </div>
               </button>

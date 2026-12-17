@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cached, parseRss, sentiment } from "../src/signals.js";
+import { cached, parseRss, sentiment , headlineImage, parsePriceHistory } from "../src/signals.js";
 
 describe("parseRss", () => {
   it("extracts headlines, strips the trailing source, decodes entities", () => {
@@ -78,3 +78,20 @@ describe("parseYouTubeFeed", () => {
   });
 });
 
+
+describe("headlineImage", () => {
+  it("builds a 16:9 Bing image-search thumbnail from the headline", () => {
+    const u = new URL(headlineImage("Tesla's ‘Cybercab’ — big news: robots | Reuters"));
+    expect(u.hostname).toBe("tse1.mm.bing.net");
+    expect(u.searchParams.get("q")).toBe("Tesla s Cybercab big news robots Reuters");
+    expect(u.searchParams.get("w")).toBe("640");
+    expect(u.searchParams.get("h")).toBe("360");
+  });
+});
+
+describe("parsePriceHistory", () => {
+  it("keeps finite points and rounds prices", () => {
+    expect(parsePriceHistory({ history: [{ t: 1, p: 0.12345 }, { t: 2, p: Number.NaN }, { t: 3, p: 0.5 }] })).toEqual([[1, 0.123], [3, 0.5]]);
+    expect(parsePriceHistory({})).toEqual([]);
+  });
+});

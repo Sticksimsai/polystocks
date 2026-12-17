@@ -25,10 +25,19 @@ export function Favicon({ domain, source, size = 16 }: { domain?: string | null;
 }
 
 /** Article image with a branded fallback when there's no image or it fails. */
-export function Thumb({ src, who, className, title, source }: { src?: string | null; who?: Who; className: string; title: string; source?: string }) {
-  const [bad, setBad] = useState(false);
+/** Bing's top image result for a headline (same as the API's fallback). */
+export function headlineImage(title: string): string {
+  const q = title.replace(/[|–—:'"‘’“”]/g, " ").replace(/\s+/g, " ").trim().slice(0, 120);
+  return `https://tse1.mm.bing.net/th?q=${encodeURIComponent(q)}&w=640&h=360&c=7&rs=1&p=0`;
+}
+
+export function Thumb({ src: given, who, className, title, source }: { src?: string | null; who?: Who; className: string; title: string; source?: string }) {
+  // Publisher image first, then the headline's image-search result, then the branded tile.
+  const [tries, setTries] = useState(0);
   const [loaded, setLoaded] = useState(false);
-  if (!src || bad) {
+  const chain = [given, headlineImage(title)].filter((u, i, a): u is string => !!u && a.indexOf(u) === i);
+  const src = chain[tries];
+  if (!src) {
     return (
       <div className={`${className} thumb-fb`} aria-hidden="true" data-k={(who?.id ?? title).length % 4}>
         <span className="fb-q">“</span>
@@ -39,7 +48,7 @@ export function Thumb({ src, who, className, title, source }: { src?: string | n
   }
   return (
     <div className={`${className}${loaded ? " is-loaded" : ""}`}>
-      <img src={src} alt="" loading="lazy" referrerPolicy="no-referrer" onLoad={() => setLoaded(true)} onError={() => setBad(true)} />
+      <img key={src} src={src} alt="" loading="lazy" referrerPolicy="no-referrer" onLoad={() => setLoaded(true)} onError={() => { setLoaded(false); setTries((t) => t + 1); }} />
     </div>
   );
 }

@@ -28,7 +28,8 @@ export interface Headline {
   /** Publisher domain, for the favicon. */
   domain?: string | null;
 }
-export interface Market { question: string; outcomes: { name: string; prob: number }[]; volumeUsd: number; volume24hUsd: number; url: string; endDate: string | null; image?: string | null }
+export interface Outcome { name: string; prob: number; token?: string; history?: [number, number][]; change7d?: number | null }
+export interface Market { question: string; outcomes: Outcome[]; volumeUsd: number; volume24hUsd: number; url: string; endDate: string | null; image?: string | null }
 export interface Post { id: string; text: string; author: string; handle: string; avatar: string | null; url: string; createdAt: string; likes: number; reposts: number }
 
 const UA = { "user-agent": "polystocks-signals/1.0 (+https://github.com/Sticksimsai/polystocks)" };
@@ -140,6 +141,12 @@ function bingNews(keywords: string[], limit: number): Promise<Headline[]> {
   });
 }
 
+/** Bing image-search thumbnail for a headline (16:9, cropped to fill). */
+export function headlineImage(title: string): string {
+  const q = title.replace(/[|–—:'"‘’“”]/g, " ").replace(/\s+/g, " ").trim().slice(0, 120);
+  return `https://tse1.mm.bing.net/th?q=${encodeURIComponent(q)}&w=640&h=360&c=7&rs=1&p=0`;
+}
+
 const normTitle = (t: string) => t.toLowerCase().replace(/[^a-z0-9 ]/g, "").replace(/\s+/g, " ").slice(0, 60);
 
 /**
@@ -166,22 +173,19 @@ export async function news(keywords: string[], limit = 12): Promise<Headline[]> 
     // Drop social posts that come through as "articles" (whole post as the title).
     .filter((h) => h.title.length <= 200 && !/^(facebook|instagram|tiktok|youtube)$/i.test(h.source))
     .sort((a, b) => b.publishedAt.localeCompare(a.publishedAt));
-  // Keep the feed visual: up to 60% of the slots go to the newest stories that
-  // have a picture, the rest to the newest without; then back into time order.
-  const withImg = all.filter((h) => h.image).slice(0, Math.ceil(limit * 0.6));
-  const rest = all.filter((h) => !h.image).slice(0, limit - withImg.length);
-  const picked = [...withImg, ...rest];
-  if (picked.length < limit) picked.push(...all.filter((h) => !picked.includes(h)).slice(0, limit - picked.length));
-  return picked
-    .sort((a, b) => b.publishedAt.localeCompare(a.publishedAt))
-    .map((h) => ({ ...h, breaking: now - Date.parse(h.publishedAt) < 90 * 60_000 }));
+  return all.slice(0, limit).map((h) => ({
+    ...h,
+    // Stories without a publisher picture get Bing's top image result for the headline itself.
+    image: h.image ?? headlineImage(h.title),
+    breaking: now - Date.parse(h.publishedAt) < 90 * 60_000,
+  }));
 }
 
 // ---------------- Polymarket (public search, read-only) ----------------
 
 interface GammaEvent {
   title: string; slug: string; image?: string; icon?: string; volume?: number; volume24hr?: number; endDate?: string; closed?: boolean; active?: boolean;
-  markets?: { question: string; groupItemTitle?: string; outcomes: string; outcomePrices: string; closed?: boolean; active?: boolean; volume?: string }[];
+  markets?: { question: string; groupItemTitle?: string; outcomes: string; outcomePrices: string; clobTokenIds?: string; closed?: boolean; active?: boolean; volume?: string }[];
 }
 
 const parseArr = (s: string | undefined): string[] => { try { return JSON.parse(s ?? "[]") as string[]; } catch { return []; } };
@@ -196,13 +200,13 @@ export function polymarket(query: string, limit = 6): Promise<Market[]> {
       if (e.closed || e.active === false) continue;
       const live = (e.markets ?? []).filter((m) => !m.closed && m.active !== false);
       if (!live.length) continue;
-      let outcomes: { name: string; prob: number }[];
+      let outcomes: Outcome[];
       if (live.length === 1) {
-        const names = parseArr(live[0]!.outcomes), prices = parseArr(live[0]!.outcomePrices);
-        outcomes = names.map((n, i) => ({ name: n, prob: Number(prices[i] ?? 0) }));
+        const names = parseArr(live[0]!.outcomes), prices = parseArr(live[0]!.outcomePrices), toks = parseArr(live[0]!.clobTokenIds);
+        outcomes = names.map((n, i) => ({ name: n, prob: Number(prices[i] ?? 0), token: toks[i] }));
       } else {
         // Multi-outcome event: show each option's "Yes" price.
-        outcomes = live.map((m) => ({ name: m.groupItemTitle || m.question, prob: Number(parseArr(m.outcomePrices)[0] ?? 0) }))
+        outcomes = live.map((m) => ({ name: m.groupItemTitle || m.question, prob: Number(parseArr(m.outcomePrices)[0] ?? 0), token: parseArr(m.clobTokenIds)[0] }))
           .sort((a, b) => b.prob - a.prob).slice(0, 4);
       }
       out.push({
@@ -210,8 +214,33 @@ export function polymarket(query: string, limit = 6): Promise<Market[]> {
         url: `https://polymarket.com/event/${e.slug}`, endDate: e.endDate ?? null, image: e.image ?? e.icon ?? null,
       });
     }
-    return out.sort((a, b) => b.volume24hUsd - a.volume24hUsd || b.volumeUsd - a.volumeUsd).slice(0, limit);
+    const top = out.sort((a, b) => b.volume24hUsd - a.volume24hUsd || b.volumeUsd - a.volumeUsd).slice(0, limit);
+    // Seven days of odds for the outcomes we draw: Yes on a binary market, the top three otherwise.
+    await Promise.all(top.flatMap((m) => {
+      const binary = m.outcomes.length === 2 && /^yes$/i.test(m.outcomes[0]!.name);
+      return (binary ? m.outcomes.slice(0, 1) : m.outcomes.slice(0, 3)).map(async (o) => {
+        if (!o.token) return;
+        const h = await oddsHistory(o.token).catch(() => null);
+        if (h && h.length > 1) {
+          o.history = h;
+          o.change7d = Math.round((o.prob - h[0]![1]) * 1000) / 10; // points
+        }
+      });
+    }));
+    for (const m of top) for (const o of m.outcomes) delete o.token;
+    return top;
   });
+}
+
+/** Polymarket CLOB price history: [unix seconds, price 0..1], one point every 3h over a week. */
+export function parsePriceHistory(body: { history?: { t: number; p: number }[] }): [number, number][] {
+  return (body.history ?? []).filter((x) => Number.isFinite(x.t) && Number.isFinite(x.p)).map((x) => [x.t, Math.round(x.p * 1000) / 1000]);
+}
+function oddsHistory(token: string): Promise<[number, number][]> {
+  return cached(`pmh:${token}`, 10 * 60_000, async () =>
+    parsePriceHistory(await getJson<{ history?: { t: number; p: number }[] }>(
+      `https://clob.polymarket.com/prices-history?market=${encodeURIComponent(token)}&interval=1w&fidelity=180`,
+    )));
 }
 
 // ---------------- posts on X (needs X_BEARER_TOKEN) ----------------

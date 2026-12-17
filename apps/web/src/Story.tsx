@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { Headline, PMarket, Post, Video, Who } from "./api";
 import { Favicon, Tag, Thumb } from "./News";
+import { Move, OddsChart, OddsRing, PMLogo } from "./Polymarket";
+import { MarketImg } from "./Signals";
+import { SERIES } from "./Viz";
 import { Avatar, Icon, Logo, ago, compactUsd, href, odds } from "./ui";
 
 /* ------------------------------------------------------------------ *
@@ -172,13 +175,18 @@ function MarketView({ s, who }: { s: Extract<Story, { kind: "market" }>; who?: W
     <>
       <div className="sm-pad">
         <div className="sm-mhead">
-          {m.image && <img className="sm-mimg" src={m.image} alt="" referrerPolicy="no-referrer" onError={(e) => { (e.target as HTMLImageElement).style.display = "none"; }} />}
-          <h2 className="sm-h">{m.question}</h2>
+          <MarketImg src={m.image} size={56} />
+          <div>
+            <PMLogo size={15} />
+            <h2 className="sm-h">{m.question}</h2>
+          </div>
         </div>
+
+        <OddsChart m={m} />
 
         {binary ? (
           <div className="sm-yn">
-            <div className="sm-ring" style={{ ["--p" as string]: yes }}><b className="num">{odds(yes)}%</b><small>chance</small></div>
+            <OddsRing p={yes} size={108} stroke={8} big />
             <div className="sm-yn-b">
               <div className="sm-ob y" style={{ ["--w" as string]: `${yes * 100}%` }}><span>Yes</span><b className="num">{odds(yes)}¢</b></div>
               <div className="sm-ob n" style={{ ["--w" as string]: `${(1 - yes) * 100}%` }}><span>No</span><b className="num">{odds(1 - yes)}¢</b></div>
@@ -186,8 +194,11 @@ function MarketView({ s, who }: { s: Extract<Story, { kind: "market" }>; who?: W
           </div>
         ) : (
           <div className="sm-outs">
-            {m.outcomes.slice(0, 8).map((o) => (
-              <div key={o.name} className={`sm-ob${o === lead ? " lead" : ""}`} style={{ ["--w" as string]: `${Math.max(1.5, o.prob * 100)}%` }}><span className="clamp1">{o.name}</span><b className="num">{odds(o.prob)}%</b></div>
+            {m.outcomes.slice(0, 8).map((o, i) => (
+              <div key={o.name} className={`sm-ob${o === lead ? " lead" : ""}`} style={{ ["--w" as string]: `${Math.max(1.5, o.prob * 100)}%`, ["--c" as string]: i < 3 ? SERIES[i] : "#5a5a5e" }}>
+                <OddsRing p={o.prob} size={30} stroke={3.5} label="" />
+                <span className="clamp1">{o.name}</span><Move d={o.change7d} /><b className="num">{odds(o.prob)}%</b>
+              </div>
             ))}
           </div>
         )}
@@ -214,9 +225,9 @@ function MarketView({ s, who }: { s: Extract<Story, { kind: "market" }>; who?: W
                 const p = x.outcomes[0];
                 return (
                   <li key={i} {...storyProps(() => ({ ...s, item: x }))}>
-                    {x.image ? <img className="sm-more-img sq" src={x.image} alt="" referrerPolicy="no-referrer" /> : <span className="sm-more-img sq" />}
-                    <div><div className="hl clamp2">{x.question}</div><div className="nmeta">{compactUsd(x.volumeUsd)} vol</div></div>
-                    <span className="odds-pill num">{p ? `${odds(p.prob)}%` : "—"}</span>
+                    <MarketImg src={x.image} size={44} />
+                    <div><div className="hl clamp2">{x.question}</div><div className="nmeta">{p?.name} · {compactUsd(x.volumeUsd)} vol</div></div>
+                    {p && <OddsRing p={p.prob} size={40} stroke={3.5} label="" />}
                   </li>
                 );
               })}

@@ -1,4 +1,6 @@
+import { useState } from "react";
 import type { Who } from "./api";
+import { Move, OddsRing, OddsSpark, PMLogo, charted, isBinary } from "./Polymarket";
 import type { useSignals } from "./hooks";
 import { NewsLead, NewsRow } from "./News";
 import { openStory } from "./Story";
@@ -45,31 +47,53 @@ export function OddsList({ s, loading }: { s: S; loading: boolean }) {
 }
 
 export function PMCard({ m, who, person, more }: { m: NonNullable<S>["markets"][number]; who?: string; person?: Who; more?: NonNullable<S>["markets"] }) {
-  const top = m.outcomes.slice(0, 3);
-  const binary = m.outcomes.length === 2 && /^(yes|no)$/i.test(m.outcomes[0]!.name);
+  const binary = isBinary(m);
   const yes = m.outcomes[0]?.prob ?? 0;
+  const lines = charted(m);
+  const ends = m.endDate ? new Date(m.endDate) : null;
   return (
     <a className="pm" href={m.url} target="_blank" rel="noreferrer" onClick={(e) => { if (e.metaKey || e.ctrlKey) return; e.preventDefault(); openStory({ kind: "market", item: m, who: person, more }); }}>
       <div className="pm-h">
-        {m.image ? <img className="pm-img" src={m.image} alt="" loading="lazy" referrerPolicy="no-referrer" onError={(e) => { (e.target as HTMLImageElement).style.display = "none"; }} /> : null}
-        <span className="pm-q clamp2">{m.question}</span>
-        {binary && <span className="pm-ring" style={{ ["--p" as string]: yes }}><b className="num">{odds(yes)}%</b><small>chance</small></span>}
+        <MarketImg src={m.image} />
+        <span className="pm-q clamp3">{m.question}</span>
+        {binary && <OddsRing p={yes} size={58} />}
+      </div>
+      <div className="pm-chart">
+        <OddsSpark m={m} h={52} />
+        {binary && <Move d={m.outcomes[0]?.change7d} />}
       </div>
       {binary ? (
         <div className="pm-yn">
-          <span className="y">Yes {odds(yes)}¢</span>
-          <span className="n">No {odds(1 - yes)}¢</span>
+          <span className="y">Yes <b className="num">{odds(yes)}¢</b></span>
+          <span className="n">No <b className="num">{odds(1 - yes)}¢</b></span>
         </div>
       ) : (
         <div className="pm-outs">
-          {top.map((o) => (
-            <div key={o.name} className="pm-o" style={{ ["--w" as string]: `${Math.max(2, o.prob * 100)}%` }}><span className="clamp1">{o.name}</span><b className="num">{odds(o.prob)}%</b></div>
+          {lines.map((o) => (
+            <div key={o.name} className="pm-o" style={{ ["--w" as string]: `${Math.max(2, o.prob * 100)}%`, ["--c" as string]: o.color }}>
+              <i className="pm-dot" />
+              <span className="clamp1">{o.name}</span>
+              <Move d={o.change7d} />
+              <b className="num">{odds(o.prob)}%</b>
+            </div>
           ))}
         </div>
       )}
-      <div className="pm-f muted sm">{who && <span>{who} · </span>}<span className="num">{compactUsd(m.volumeUsd)} vol</span>{m.endDate && <span> · ends {new Date(m.endDate).toLocaleDateString("en-GB", { day: "numeric", month: "short", ...(new Date(m.endDate).getFullYear() !== new Date().getFullYear() ? { year: "numeric" } : {}) })}</span>}</div>
+      <div className="pm-f">
+        <PMLogo />
+        {who && <span className="pm-who">{who}</span>}
+        <span className="num">{compactUsd(m.volumeUsd)} vol</span>
+        {ends && <span>ends {ends.toLocaleDateString("en-GB", { day: "numeric", month: "short", ...(ends.getFullYear() !== new Date().getFullYear() ? { year: "numeric" } : {}) })}</span>}
+      </div>
     </a>
   );
+}
+
+/** Market artwork, with a Polymarket-badge fallback when there's none or it fails. */
+export function MarketImg({ src, size = 44 }: { src?: string | null; size?: number }) {
+  const [bad, setBad] = useState(false);
+  if (!src || bad) return <span className="pm-img pm-img-fb" style={{ width: size, height: size }}><PMLogo size={Math.round(size * 0.5)} label={false} /></span>;
+  return <img className="pm-img" style={{ width: size, height: size }} src={src} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setBad(true)} />;
 }
 
 export function PostsList({ s, loading, now }: { s: S; loading: boolean; now: number }) {

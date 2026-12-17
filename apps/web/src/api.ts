@@ -130,7 +130,9 @@ export interface Headline {
   title: string; source: string; url: string; publishedAt: string; call?: CallTag; score?: number; breaking?: boolean;
   image?: string | null; summary?: string | null; domain?: string | null;
 }
-export interface PMarket { question: string; outcomes: { name: string; prob: number }[]; volumeUsd: number; volume24hUsd: number; url: string; endDate: string | null; image?: string | null }
+/** One outcome; `history` is [unix seconds, 0..1] over the past week, `change7d` the move in points. */
+export interface PMOutcome { name: string; prob: number; history?: [number, number][]; change7d?: number | null }
+export interface PMarket { question: string; outcomes: PMOutcome[]; volumeUsd: number; volume24hUsd: number; url: string; endDate: string | null; image?: string | null }
 export interface Post { id: string; text: string; author: string; handle: string; avatar: string | null; url: string; createdAt: string; likes: number; reposts: number }
 export interface Who { id: string; name: string; ticker: string }
 export interface Video { id: string; title: string; channel: string; publishedAt: string; thumb: string; url: string; views: number | null; related: boolean }

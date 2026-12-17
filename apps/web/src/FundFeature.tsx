@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import type { Wire } from "./api";
 import Chart from "./Chart";
 import { FUND_ID, FUND_NAME, FUND_TICKER, feeParts, toCandles, useBuybacks, useFund, useFundChart, useTrades } from "./lib/fund";
+import { OddsRing, PMLogo } from "./Polymarket";
 import { openStory } from "./Story";
 import { Avatar, Icon, compactUsd, href, odds, pct, price, sol, useCountdown } from "./ui";
 
@@ -111,9 +112,9 @@ export default function FundFeature({ wire, title = true }: { wire: Wire | null;
           )}
           {pm && (
             <button type="button" className="mkf-sig" onClick={() => openStory({ kind: "market", item: pm, who: pm.person, more: pms })}>
-              <span className="pmtag">PM</span>
+              <PMLogo size={16} label={false} />
               <span className="clamp2">{pm.question}</span>
-              <b className="num">{odds(pm.outcomes[0]?.prob ?? 0)}%</b>
+              <OddsRing p={pm.outcomes[0]?.prob ?? 0} size={34} stroke={3.5} label="" />
             </button>
           )}
           <div className="mkf-act">
