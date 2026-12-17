@@ -91,7 +91,7 @@ describe("headlineImage", () => {
 
 describe("parsePriceHistory", () => {
   it("keeps finite points and rounds prices", () => {
-    expect(parsePriceHistory({ history: [{ t: 1, p: 0.12345 }, { t: 2, p: Number.NaN }, { t: 3, p: 0.5 }] })).toEqual([[1, 0.123], [3, 0.5]]);
+    expect(parsePriceHistory({ data: [{ timestamp: 1, price: 0.12345 }, { timestamp: 2, price: Number.NaN }, { timestamp: 3, price: 0.5 }] })).toEqual([[1, 0.123], [3, 0.5]]);
     expect(parsePriceHistory({})).toEqual([]);
   });
 });

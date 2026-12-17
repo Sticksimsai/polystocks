@@ -246,14 +246,15 @@ export function polymarket(query: string, limit = 6): Promise<Market[]> {
   });
 }
 
-/** Polymarket CLOB price history: [unix seconds, price 0..1], one point every 3h over a week. */
-export function parsePriceHistory(body: { history?: { t: number; p: number }[] }): [number, number][] {
-  return (body.history ?? []).filter((x) => Number.isFinite(x.t) && Number.isFinite(x.p)).map((x) => [x.t, Math.round(x.p * 1000) / 1000]);
+/** Polymarket Data API v2 price history: [unix seconds, price 0..1], oldest first. */
+export function parsePriceHistory(body: { data?: { timestamp: number; price: number }[] }): [number, number][] {
+  return (body.data ?? []).filter((x) => Number.isFinite(x.timestamp) && Number.isFinite(x.price)).map((x) => [x.timestamp, Math.round(x.price * 1000) / 1000]);
 }
 function oddsHistory(token: string): Promise<[number, number][]> {
+  // One point every 3h over a week (56 points). The old CLOB /prices-history now answers 410.
   return cached(`pmh:${token}`, 10 * 60_000, async () =>
-    parsePriceHistory(await getJson<{ history?: { t: number; p: number }[] }>(
-      `https://clob.polymarket.com/prices-history?market=${encodeURIComponent(token)}&interval=1w&fidelity=180`,
+    parsePriceHistory(await getJson<{ data?: { timestamp: number; price: number }[] }>(
+      `https://data-api.polymarket.com/v2/prices-history?token_id=${encodeURIComponent(token)}&interval=1w&bucket_seconds=10800`,
     )));
 }
 
