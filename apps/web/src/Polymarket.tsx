@@ -64,7 +64,7 @@ export function Move({ d }: { d?: number | null }) {
   return <span className={`pmove ${k}`}>{k === "up" ? "▲" : k === "down" ? "▼" : "•"} {Math.abs(d).toFixed(1)} pts <small>7d</small></span>;
 }
 
-interface Line { name: string; color: string; pts: [number, number][] }
+interface Line { name: string; color: string; now: number; pts: [number, number][] }
 
 function lines(m: PMarket): Line[] {
   const now = Math.floor(Date.now() / 1000);
@@ -74,7 +74,7 @@ function lines(m: PMarket): Line[] {
       const last = o.history![o.history!.length - 1]!;
       // Extend to "now" only when the series stops short (quiet markets); otherwise it already ends at the latest tick.
       const pts = now - last[0] > 3 * 3600 ? [...o.history!, [now, o.prob] as [number, number]] : o.history!;
-      return { name: o.name, color: o.color, pts };
+      return { name: o.name, color: o.color, now: o.prob, pts };
     });
 }
 
@@ -157,13 +157,13 @@ export function OddsChart({ m }: { m: PMarket }) {
     <div className="pchart">
       <div className="pchart-key">
         {ls.map((l) => (
-          <span key={l.name}><i style={{ background: l.color }} />{l.name}<b className="num">{odds(l.pts[l.pts.length - 1]![1])}%</b></span>
+          <span key={l.name}><i style={{ background: l.color }} />{l.name}<b className="num">{odds(l.now)}%</b></span>
         ))}
         <span className="pchart-range">Past 7 days</span>
       </div>
       <div className="pchart-plot">
         <svg ref={ref} viewBox={`0 0 ${W} ${H}`} onPointerMove={onMove} onPointerLeave={() => setHx(null)} role="img"
-          aria-label={`Odds over the past week: ${ls.map((l) => `${l.name} now ${odds(l.pts[l.pts.length - 1]![1])}%`).join(", ")}`}>
+          aria-label={`Odds over the past week: ${ls.map((l) => `${l.name} now ${odds(l.now)}%`).join(", ")}`}>
           <defs>
             <linearGradient id={`pc${gid}`} x1="0" y1="0" x2="0" y2="1">
               <stop offset="0" stopColor={ls[0]!.color} stopOpacity=".22" />
