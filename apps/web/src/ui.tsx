@@ -230,6 +230,9 @@ export function TopBar({ route }: { route: Route }) {
           <input ref={input} id="q" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search" />
           <span className="kbd" aria-hidden="true">/</span>
         </form>
+        <a className="iconbtn xlink" href={X_URL} target="_blank" rel="noreferrer" aria-label="Popstocks on X (@UsePopStock)" title="@UsePopStock on X" style={{ ["--d" as string]: ".3s" }}>
+          <svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>
+        </a>
         <button className="iconbtn" type="button" aria-label="Notifications"><Icon name="bell" size={20} /></button>
         <WalletButton />
       </div>
@@ -299,12 +302,14 @@ export function FeedItem({ e, now }: { e: FeedEvent; now: number }) {
   );
 }
 
+export const X_URL = "https://x.com/UsePopStock";
+
 export function Footer() {
   const cols: [string, [string, string][]][] = [
     ["Product", [["Markets", href.markets], ["Buybacks", href.buybacks], ["Live wire", href.section("wire")], ["Leaderboard", href.leaderboard], ["How it works", href.section("how")]]],
     ["Learn", [["Introduction", href.docs("introduction")], ["Fees", href.docs("fees")], ["The AI trader", href.docs("ai-trader")], ["Risk limits", href.docs("risk")], ["Buybacks & burns", href.docs("buybacks")]]],
     ["Build", [["API reference", href.docs("api")], ["Data models", href.docs("data-models")], ["Architecture", href.docs("architecture")], ["GitHub", "https://github.com/Sticksimsai/polystocks"]]],
-    ["More", [["FAQ", href.docs("faq")], ["Risks", href.docs("risks")], ["Brand", href.brand]]],
+    ["More", [["FAQ", href.docs("faq")], ["Risks", href.docs("risks")], ["Brand", href.brand], ["X (@UsePopStock)", X_URL]]],
   ];
   return (
     <footer className="foot">

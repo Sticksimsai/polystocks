@@ -1496,3 +1496,7 @@ img.sm-more-img { object-fit: cover; }
 .sm-outs .sm-ob.lead b { color: var(--text); }
 .sm-more li .oring { margin-left: auto; }
 @media (prefers-reduced-motion: reduce) { .pspark-l { animation: none; stroke-dashoffset: 0; } .pspark-a { animation: none; opacity: 1; } .pchart-now { animation: none; } }
+
+/* X link in the top bar */
+.iconbtn.xlink { display: inline-grid; place-items: center; color: var(--muted); transition: color .15s, background .15s; }
+.iconbtn.xlink:hover { color: var(--text); }
