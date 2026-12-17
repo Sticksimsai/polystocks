@@ -1,4 +1,4 @@
-// Client for the Popstocks API. Everything here is real: when the API has no
+// Client for the Popstock API. Everything here is real: when the API has no
 // data yet (before launch), callers get empty results, never invented ones.
 
 

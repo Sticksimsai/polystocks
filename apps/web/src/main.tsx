@@ -19,8 +19,8 @@ function App() {
 
   useEffect(() => {
     document.title = route.page === "terminal"
-      ? `$${route.id.toUpperCase()} · Popstocks`
-      : route.page === "leaderboard" ? "Leaderboard · Popstocks" : route.page === "brand" ? "Brand · Popstocks" : route.page === "markets" ? "Markets · Popstocks" : route.page === "buybacks" ? "Buybacks · Popstocks" : route.page === "docs" ? "Docs · Popstocks" : "Popstocks: trade the people moving the markets";
+      ? `$${route.id.toUpperCase()} · Popstock`
+      : route.page === "leaderboard" ? "Leaderboard · Popstock" : route.page === "brand" ? "Brand · Popstock" : route.page === "markets" ? "Markets · Popstock" : route.page === "buybacks" ? "Buybacks · Popstock" : route.page === "docs" ? "Docs · Popstock" : "Popstock: trade the people moving the markets";
   }, [route]);
 
   // Cursor spotlight + gentle tilt on cards (one listener for the whole app).

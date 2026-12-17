@@ -178,7 +178,7 @@ export function Icon({ name, size = 18, label }: { name: string; size?: number; 
 export const LOGO_P = "M425,405 L630,403 C730,403 805,480 805,585 C805,650 778,705 732,745 C715,680 660,637 592,637 C525,637 470,680 455,752 L535,752 L512,882 L347,948 Z M676,550 A76,76 0 1 0 524,550 A76,76 0 1 0 676,550 Z";
 export const LOGO_ARC = "M568,367 C620,300 690,272 745,272 C845,272 922,360 922,470 C922,555 885,625 830,662 C852,600 858,520 834,458 C795,378 690,330 568,367 Z";
 
-/** The Popstocks mark: a P holding a person, broadcasting. `animated` loops the signal. */
+/** The Popstock mark: a P holding a person, broadcasting. `animated` loops the signal. */
 export function Logo({ size = 30, invert = false, animated = false }: { size?: number; invert?: boolean; animated?: boolean }) {
   return (
     <svg className={"logo" + (animated ? " logo-live" : "")} width={size} height={size} viewBox="330 250 610 720"
@@ -216,7 +216,7 @@ export function TopBar({ route }: { route: Route }) {
   return (
     <header className="topbar">
       <div className="page">
-        <a className="brand" href={href.home}><Logo size={32} animated />Popstocks</a>
+        <a className="brand" href={href.home}><Logo size={32} animated />Popstock</a>
         <nav className="nav" aria-label="Main">
           <a style={{ ["--d" as string]: ".05s" }} href={href.markets} aria-current={route.page === "markets" || route.page === "terminal" ? "page" : undefined}>Markets</a>
           <a style={{ ["--d" as string]: ".1s" }} href={href.section("wire")}>Live wire</a>
@@ -230,7 +230,7 @@ export function TopBar({ route }: { route: Route }) {
           <input ref={input} id="q" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search" />
           <span className="kbd" aria-hidden="true">/</span>
         </form>
-        <a className="iconbtn xlink" href={X_URL} target="_blank" rel="noreferrer" aria-label="Popstocks on X (@UsePopStock)" title="@UsePopStock on X" style={{ ["--d" as string]: ".3s" }}>
+        <a className="iconbtn xlink" href={X_URL} target="_blank" rel="noreferrer" aria-label="Popstock on X (@UsePopStock)" title="@UsePopStock on X" style={{ ["--d" as string]: ".3s" }}>
           <svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>
         </a>
         <button className="iconbtn" type="button" aria-label="Notifications"><Icon name="bell" size={20} /></button>
@@ -315,7 +315,7 @@ export function Footer() {
     <footer className="foot">
       <div className="foot-top">
         <div className="foot-brand">
-          <a className="brand" href={href.home}><Logo />Popstocks</a>
+          <a className="brand" href={href.home}><Logo />Popstock</a>
           <p className="muted">Attention markets. One official token per person, backed by a treasury that trades their news.</p>
         </div>
         {cols.map(([h, links]) => (
@@ -326,8 +326,8 @@ export function Footer() {
         ))}
       </div>
       <div className="foot-legal">
-        <span>© {new Date().getFullYear()} Popstocks</span>
-        <span>Tokens are not shares and give no claim on any person or company. Nobody named here endorses or is affiliated with Popstocks. Trading is risky; only use money you can afford to lose.</span>
+        <span>© {new Date().getFullYear()} Popstock</span>
+        <span>Tokens are not shares and give no claim on any person or company. Nobody named here endorses or is affiliated with Popstock. Trading is risky; only use money you can afford to lose.</span>
       </div>
     </footer>
   );

@@ -15,7 +15,7 @@ export default function Brand() {
         <div>
           <div className="kicker-chip"><span className="dot" />Brand</div>
           <h2>Type options</h2>
-          <p>Six pairings for the Popstocks brand. Press “Try on site” to switch the whole site to that font, then browse. It's saved in this browser only.</p>
+          <p>Six pairings for the Popstock brand. Press “Try on site” to switch the whole site to that font, then browse. It's saved in this browser only.</p>
         </div>
         <a className="btn btn-sm" href={href.home}>Back to site <Icon name="right" size={14} /></a>
       </div>
@@ -30,7 +30,7 @@ export default function Brand() {
                 <span style={{ fontWeight: 600 }}>{f.name}</span>
                 {on && <span className="pill pill-up" style={{ marginLeft: "auto" }}><span className="dot" />In use</span>}
               </header>
-              <div style={{ fontFamily: f.display, fontSize: 40, fontWeight: 600, letterSpacing: "-0.03em", lineHeight: 1 }}>Popstocks</div>
+              <div style={{ fontFamily: f.display, fontSize: 40, fontWeight: 600, letterSpacing: "-0.03em", lineHeight: 1 }}>Popstock</div>
               <div style={{ fontFamily: f.display, fontSize: 28, fontWeight: 600, letterSpacing: "-0.03em", lineHeight: 1.05, margin: "14px 0 10px" }}>Trade the people moving markets</div>
               <p style={{ fontFamily: f.body, color: "var(--muted)", margin: 0 }}>Every name gets one official token. Its treasury trades their news and buys the token back with every win.</p>
               <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", margin: "16px 0", fontFamily: f.mono }}>

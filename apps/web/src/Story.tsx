@@ -8,7 +8,7 @@ import { Avatar, Icon, Logo, ago, compactUsd, href, odds } from "./ui";
 
 /* ------------------------------------------------------------------ *
  * One pop-up for everything on the wire: news stories, Polymarket
- * calls and X posts open here in Popstocks' own UI instead of sending
+ * calls and X posts open here in Popstock's own UI instead of sending
  * people off-site. The original source stays credited at the bottom.
  * ------------------------------------------------------------------ */
 
@@ -78,14 +78,14 @@ export function StoryModal() {
 
   if (!s) return null;
   const who = s.who ?? s.item.person ?? (s.kind === "video" && s.item.related ? { id: "elon", name: "Elon Musk", ticker: "ELON" } : undefined);
-  const label = s.kind === "news" ? "Popstocks Wire" : s.kind === "market" ? "Prediction call" : s.kind === "video" ? "News video" : "Social pulse";
+  const label = s.kind === "news" ? "Popstock Wire" : s.kind === "market" ? "Prediction call" : s.kind === "video" ? "News video" : "Social pulse";
   const ic = s.kind === "news" ? "news" : s.kind === "market" ? "chart" : s.kind === "video" ? "pulse" : "xlogo";
 
   return (
     <div className="sm-backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget) closeStory(); }}>
       <div className="smodal" role="dialog" aria-modal="true" aria-label={label} tabIndex={-1} ref={box}>
         <header className="sm-top">
-          <span className="sm-brand"><Logo size={20} /><b>Popstocks</b><span className="sm-kind"><Icon name={ic} size={12} />{label}</span></span>
+          <span className="sm-brand"><Logo size={20} /><b>Popstock</b><span className="sm-kind"><Icon name={ic} size={12} />{label}</span></span>
           <button type="button" className="sm-x" onClick={closeStory} aria-label="Close"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M6 6l12 12M18 6L6 18" /></svg></button>
         </header>
         <div className="sm-body" ref={body}>

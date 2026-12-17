@@ -39,7 +39,7 @@ export default function Intro() {
             <path className="ip" fillRule="evenodd" d={LOGO_P} />
           </g>
         </svg>
-        <span className="word">{"Popstocks".split("").map((c, i) => <span key={i} style={{ animationDelay: `${0.7 + i * 0.045}s` }}>{c}</span>)}</span>
+        <span className="word">{"Popstock".split("").map((c, i) => <span key={i} style={{ animationDelay: `${0.7 + i * 0.045}s` }}>{c}</span>)}</span>
         <span className="tag">Attention markets</span>
       </div>
       <div className="bar"><i /></div>

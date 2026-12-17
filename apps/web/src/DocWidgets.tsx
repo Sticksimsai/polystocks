@@ -38,7 +38,7 @@ export function FeeFlow() {
   const wire = (d: string, delay: number, cls = "") => <path className={`ff-wire ${cls}`} d={d} style={{ animationDelay: `${delay}s` }} />;
   return (
     <figure className={`ff${on ? " on" : ""}`} ref={ref}>
-      <svg viewBox="0 0 760 330" role="img" aria-label={`A $100 trade pays ${fee}% in fees: ${usd(ray)} to Raydium and ${usd(ours)} to Popstocks, split ${usd(t)} treasury, ${usd(l)} pool, ${usd(p)} platform.`}>
+      <svg viewBox="0 0 760 330" role="img" aria-label={`A $100 trade pays ${fee}% in fees: ${usd(ray)} to Raydium and ${usd(ours)} to Popstock, split ${usd(t)} treasury, ${usd(l)} pool, ${usd(p)} platform.`}>
         {wire("M150 165 C 200 165, 200 70, 250 70", 0)}
         {wire("M150 165 C 200 165, 200 230, 250 230", 0.2)}
         {wire("M410 230 C 470 230, 470 70, 540 70", 0.4, "t")}

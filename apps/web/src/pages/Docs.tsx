@@ -44,10 +44,10 @@ const PAGES: Page[] = [
   /* ---------- Getting started ---------- */
   {
     slug: "introduction", group: "Getting started", title: "Introduction",
-    lead: "Popstocks is an attention market. Each well-known person gets one official token, and that token is backed by a treasury that trades the person's news.",
+    lead: "Popstock is an attention market. Each well-known person gets one official token, and that token is backed by a treasury that trades the person's news.",
     body: () => <>
       <p>Memecoins about famous people usually follow the same arc: a spike in attention, a rush of copycat tokens, then a slow bleed once the news cycle moves on. Nothing holds value in place except hype.</p>
-      <p>Popstocks changes the shape of that arc. Every person gets <b>one official token</b>, launched by the platform into a Raydium pool whose liquidity is <b>locked forever</b>. Every buy and sell pays a <b>2% fee in SOL</b>. Most of our share funds a <b>treasury</b> run by an AI trader that reads the person's headlines, prediction markets and posts, and trades related markets long or short. Its winnings <b>buy the token back and burn it</b>, every 20–70 seconds, and faster whenever the price is below the treasury's <L to="backing">backing floor</L>.</p>
+      <p>Popstock changes the shape of that arc. Every person gets <b>one official token</b>, launched by the platform into a Raydium pool whose liquidity is <b>locked forever</b>. Every buy and sell pays a <b>2% fee in SOL</b>. Most of our share funds a <b>treasury</b> run by an AI trader that reads the person's headlines, prediction markets and posts, and trades related markets long or short. Its winnings <b>buy the token back and burn it</b>, every 20–70 seconds, and faster whenever the price is below the treasury's <L to="backing">backing floor</L>.</p>
       <Loop />
       <Note kind="tip" title="The short version">You trade attention. The treasury trades the news behind that attention. Its wins flow back into the token as constant buybacks, and part of every fee makes the pool permanently deeper.</Note>
       <H2>Why it works differently</H2>
@@ -97,7 +97,7 @@ const PAGES: Page[] = [
     lead: "Buying your first attention token takes a Solana wallet, a little SOL and about two minutes.",
     body: () => <>
       <Steps items={[
-        ["Get a Solana wallet", <>Phantom, Solflare and Backpack all work. Write down your recovery phrase and never share it. Popstocks will never ask for it.</>],
+        ["Get a Solana wallet", <>Phantom, Solflare and Backpack all work. Write down your recovery phrase and never share it. Popstock will never ask for it.</>],
         ["Add SOL", <>Buy SOL on an exchange and send it to your wallet address. Keep a little extra for network fees (a few cents per trade).</>],
         ["Find a person", <>Open <a href={href.markets}>Markets</a>, filter by category or search by name or ticker. Only official tokens are listed.</>],
         ["Check the page", <>Look at recent news, the AI trader's log, the treasury and the price against its backing floor before you buy. The <b>Overview</b> tab sums it up.</>],
@@ -133,7 +133,7 @@ const PAGES: Page[] = [
       ["Float", "SOL the treasury keeps on Solana so it can buy back instantly."],
       ["Profit lock", "The 40% of each winning trade set aside: all of it for buybacks below backing, half buybacks and half liquidity above."],
       ["CPMM pool", "Raydium's constant-product pool. Price is set by the ratio of SOL to tokens in it."],
-      ["Creator fee", "The 1.75% of every trade the pool pays to Popstocks, always in SOL."],
+      ["Creator fee", "The 1.75% of every trade the pool pays to Popstock, always in SOL."],
       ["LP lock", "Liquidity-provider tokens sent to Raydium's lock, so the liquidity can never be withdrawn. Fees it earns can still be harvested."],
       ["Zap", "Swapping about half of some SOL into the token, then depositing both sides as liquidity."],
       ["Backing floor", "Treasury equity divided by the tokens that still exist. A target the treasury defends, not a redemption price."],
@@ -148,7 +148,7 @@ const PAGES: Page[] = [
     slug: "tokens", group: "Tokens", title: "One token per person",
     lead: "Each person has exactly one official token, and only the platform can launch it.",
     body: () => <>
-      <p>On open launchpads, a famous name can have hundreds of tokens within an hour. Buyers can't tell which one matters, liquidity is split, and most of them go to zero. Popstocks avoids this by design.</p>
+      <p>On open launchpads, a famous name can have hundreds of tokens within an hour. Buyers can't tell which one matters, liquidity is split, and most of them go to zero. Popstock avoids this by design.</p>
       <H2>Why copies don't matter</H2>
       <p>A copycat can reuse a name, a ticker or a photo. It can't reuse the <b>pool</b>. The creator fee is paid by the official pool to the platform's wallet, so only trading in the official token funds the official treasury. A copy has no AI trader, no buybacks, no burns and no locked liquidity behind it.</p>
       <H2>Token facts</H2>
@@ -164,7 +164,7 @@ const PAGES: Page[] = [
       ]} />
       <H2>Who gets a token</H2>
       <p>People are added by the platform, starting with figures whose news reliably moves liquid markets. Each listing defines the keywords used to search for news, the Polymarket query and the markets the treasury may trade. We're starting with one fund, <b>$ELON</b>, and adding others only once it's running well.</p>
-      <Note kind="warn" title="No affiliation">Listing a person does not mean they endorse, own or are connected to their token or to Popstocks. Tokens give no claim on the person, any company or the treasury.</Note>
+      <Note kind="warn" title="No affiliation">Listing a person does not mean they endorse, own or are connected to their token or to Popstock. Tokens give no claim on the person, any company or the treasury.</Note>
     </>,
   },
   {
@@ -199,7 +199,7 @@ const PAGES: Page[] = [
       <FeeFlow />
       <T head={["Item", "Of each trade", "Goes to"]} rows={[
         ["Raydium LP fee", "0.25%", "The pool's liquidity providers (mostly our locked LP, which is harvested back into the pool)"],
-        ["Creator fee", "1.75%", "Popstocks, in SOL, split below"],
+        ["Creator fee", "1.75%", "Popstock, in SOL, split below"],
         ["  → Treasury (60%)", "1.05%", "This person's treasury"],
         ["  → Pool liquidity (20%)", "0.35%", "Added to the pool and locked"],
         ["  → Platform (20%)", "0.35%", "Platform revenue"],
@@ -422,7 +422,7 @@ const PAGES: Page[] = [
         <li>Every risk decision is written to an audit log.</li>
       </ul>
       <H2>Audits</H2>
-      <Note kind="warn" title="Not yet audited">Popstocks' own code has not had a third-party security audit. It launches no custom on-chain program (it uses Raydium's audited, widely used programs), but the engine that holds the keys is our own code. Treat it as unaudited until a report is published here.</Note>
+      <Note kind="warn" title="Not yet audited">Popstock's own code has not had a third-party security audit. It launches no custom on-chain program (it uses Raydium's audited, widely used programs), but the engine that holds the keys is our own code. Treat it as unaudited until a report is published here.</Note>
       <H2>Reporting a problem</H2>
       <p>If you find a vulnerability, please report it privately through the GitHub repository's security advisory page rather than in public.</p>
     </>,
@@ -439,7 +439,7 @@ const PAGES: Page[] = [
         ["Treasury wallet (Solana)", "—", <span className="pill pill-warn">Published at launch</span>],
         ["Hyperliquid sub-account", "—", <span className="pill pill-warn">Published at launch</span>],
       ]} />
-      <Note kind="warn" title="Only trust addresses from here">Until this table shows real addresses, any token claiming to be $ELON from Popstocks is not ours.</Note>
+      <Note kind="warn" title="Only trust addresses from here">Until this table shows real addresses, any token claiming to be $ELON from Popstock is not ours.</Note>
       <H2>Programs we rely on</H2>
       <T head={["Program", "Mainnet ID"]} rows={[
         ["Raydium CPMM (Standard AMM)", <C>CPMMoo8L3F4NbTegBCKVNunggL7H1ZpdTHKxQB5qKP1C</C>],
@@ -616,7 +616,7 @@ const PAGES: Page[] = [
     lead: "Short answers to common questions.",
     body: () => <>
       {([
-        ["Is the person involved?", "No. Listing a person doesn't mean they endorse or are connected to their token or to Popstocks."],
+        ["Is the person involved?", "No. Listing a person doesn't mean they endorse or are connected to their token or to Popstock."],
         ["Can I launch a token for someone?", "No. Only the platform launches tokens, one per person, so there's never a question about which one is real."],
         ["Does the treasury only make money on good news?", "No. It can go short, so bad news can be profitable too. That's the point: attention in either direction can feed the token."],
         ["What happens if the treasury loses money?", "Its losses are capped per trade and per day. Buybacks slow because there are fewer profits to recycle. The drip keeps running from fees already in the buffer."],
@@ -693,7 +693,7 @@ export default function Docs({ slug }: { slug: string }) {
   }, [page]);
 
   useEffect(() => {
-    document.title = `${page.title} · Popstocks Docs`;
+    document.title = `${page.title} · Popstock Docs`;
     setOpen(false);
     const hs = [...(body.current?.querySelectorAll("h2[id]") ?? [])] as HTMLElement[];
     setToc(hs.map((h) => ({ id: h.id, t: h.textContent?.replace(/^#/, "") ?? "" })));
@@ -715,7 +715,7 @@ export default function Docs({ slug }: { slug: string }) {
     <div className="docs">
       <div className="docs-prog" style={{ transform: `scaleX(${prog})` }} aria-hidden="true" />
       <aside className={`docs-nav${open ? " open" : ""}`} aria-label="Docs">
-        <a className="docs-brand" href={href.docs()}><Logo size={24} /><b>Popstocks</b><span>Docs</span></a>
+        <a className="docs-brand" href={href.docs()}><Logo size={24} /><b>Popstock</b><span>Docs</span></a>
         <label className="docs-search">
           <Icon name="search" size={15} />
           <span className="sr">Search docs</span>

@@ -39,7 +39,7 @@ export default function Buybacks() {
   const feeSplit = [
     { label: "Treasury", value: p.treasury, note: "AI trades the news" },
     { label: "Pool liquidity", value: p.pool, note: "Added and locked" },
-    { label: "Platform", value: p.platform, note: "Runs Popstocks" },
+    { label: "Platform", value: p.platform, note: "Runs Popstock" },
     { label: "Raydium LP", value: p.raydium, note: "Pool trade fee" },
   ];
   const alloc = tr ? [

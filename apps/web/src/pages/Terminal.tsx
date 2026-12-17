@@ -18,7 +18,7 @@ export default function Terminal({ id }: { id: string }) {
     return (
       <div className="page" style={{ padding: "100px 0", textAlign: "center" }}>
         <h1 className="display" style={{ fontSize: 44 }}>${id.toUpperCase()} isn't listed</h1>
-        <p className="muted">Popstocks is launching one fund at a time. The first is $ELON.</p>
+        <p className="muted">Popstock is launching one fund at a time. The first is $ELON.</p>
         <a className="btn" href={href.terminal(FUND_ID)}>Go to $ELON</a>
       </div>
     );
