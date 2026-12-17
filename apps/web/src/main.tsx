@@ -44,7 +44,7 @@ function App() {
     return () => removeEventListener("pointermove", on);
   }, []);
 
-  // Deep links like #/home/how scroll to their section on first load.
+  // Deep links like /home/how scroll to their section on first load.
   useEffect(() => {
     if ((route.page === "home" || route.page === "docs") && route.anchor) {
       setTimeout(() => document.getElementById(route.anchor!)?.scrollIntoView({ behavior: "smooth" }), 300);

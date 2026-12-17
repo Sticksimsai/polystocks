@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { FUND_ID, FUND_NAME, feeParts, solscan, useBuybacks, useFund, useHistory } from "../lib/fund";
 import { AreaViz, Bars, Count, Donut, Panel } from "../Viz";
-import { Avatar, Icon, ago, compact, compactUsd, href, price, useCountdown, useNow, useReveal } from "../ui";
+import { Avatar, Icon, ago, compact, compactUsd, href, navigate, price, useCountdown, useNow, useReveal } from "../ui";
 
 const DAY = 86_400_000;
 
@@ -115,7 +115,7 @@ export default function Buybacks() {
             <table className="tbl bbd-tbl">
               <thead><tr><th scope="col">Token</th><th scope="col" className="r">Price</th><th scope="col" className="r">Backing</th><th scope="col">Premium to backing</th><th scope="col" className="r">Burned</th><th scope="col" className="r">24h bought</th></tr></thead>
               <tbody>
-                <tr onClick={() => (location.hash = href.terminal(FUND_ID))} style={{ cursor: "pointer" }}>
+                <tr onClick={() => navigate(href.terminal(FUND_ID))} style={{ cursor: "pointer" }}>
                   <th scope="row"><a className="rowlink" href={href.terminal(FUND_ID)}><Avatar id={FUND_ID} name={FUND_NAME} size={28} /><span><b>$ELON</b><span className="muted sm" style={{ display: "block" }}>{FUND_NAME}</span></span></a></th>
                   <td className="r num">{px != null ? price(px) : "—"}</td>
                   <td className="r num">{live && backing ? price(backing) : "—"}</td>

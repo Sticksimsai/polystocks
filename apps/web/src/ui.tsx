@@ -3,50 +3,78 @@ import type { FeedEvent } from "./api";
 import WalletButton from "./WalletButton";
 import { avatarStyle, initials } from "./avatar";
 
-// ---------------- routing (hash based: works on any static host) ----------------
+// ---------------- routing (clean paths: /markets, /docs/fees#limits, /t/elon) ----------------
+// The host rewrites every path to index.html; old "#/..." links are converted on load.
 
 export type Route = { page: "home"; anchor?: string } | { page: "terminal"; id: string } | { page: "leaderboard" } | { page: "markets" } | { page: "buybacks" } | { page: "docs"; slug: string; anchor?: string };
 
-function parse(hash: string): Route {
-  const h = hash.replace(/^#\/?/, "");
+function parse(path: string, hash: string): Route {
+  const h = path.replace(/^\/+|\/+$/g, "");
+  const anchor = hash.replace(/^#/, "") || undefined;
   if (h.startsWith("t/")) return { page: "terminal", id: decodeURIComponent(h.slice(2)) };
   if (h === "leaderboard") return { page: "leaderboard" };
   if (h === "markets") return { page: "markets" };
   if (h === "buybacks") return { page: "buybacks" };
-  if (h === "docs" || h.startsWith("docs/")) {
-    const [slug, anchor] = h.slice(5).split("#");
-    return { page: "docs", slug: slug || "introduction", anchor };
-  }
+  if (h === "docs" || h.startsWith("docs/")) return { page: "docs", slug: h.slice(5) || "introduction", anchor };
   if (h.startsWith("home/")) return { page: "home", anchor: h.slice(5) };
-  return { page: "home" };
+  return { page: "home", anchor };
+}
+
+/** Turn a legacy "#/markets" or "#/docs/fees#x" URL into "/markets" / "/docs/fees#x" without a reload. */
+function upgradeLegacyHash() {
+  if (!location.hash.startsWith("#/")) return;
+  const rest = location.hash.slice(2);
+  const i = rest.indexOf("#");
+  const path = "/" + (i < 0 ? rest : rest.slice(0, i));
+  history.replaceState(null, "", path + (i < 0 ? "" : rest.slice(i)));
+}
+upgradeLegacyHash();
+
+const current = () => parse(location.pathname, location.hash);
+
+/** Client-side navigation to a site path ("/markets", "/docs/fees#limits"). */
+export function navigate(to: string, replace = false) {
+  if (to === location.pathname + location.hash) return;
+  history[replace ? "replaceState" : "pushState"](null, "", to);
+  dispatchEvent(new Event("ps:navigate"));
 }
 
 export function useRoute(): Route {
-  const [route, setRoute] = useState(() => parse(location.hash));
+  const [route, setRoute] = useState(current);
   useEffect(() => {
     const on = () => {
-      const r = parse(location.hash);
+      const r = current();
       setRoute(r);
-      if (r.page === "home" && r.anchor) {
-        setTimeout(() => document.getElementById(r.anchor!)?.scrollIntoView({ behavior: "smooth" }), 60);
-      } else if (r.page === "docs" && r.anchor) {
+      if ((r.page === "home" || r.page === "docs") && r.anchor) {
         setTimeout(() => document.getElementById(r.anchor!)?.scrollIntoView({ behavior: "smooth" }), 60);
       } else window.scrollTo(0, 0);
     };
-    addEventListener("hashchange", on);
-    return () => removeEventListener("hashchange", on);
+    // Same-origin links navigate in place; new tabs, downloads and modified clicks behave normally.
+    const click = (e: MouseEvent) => {
+      if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      const a = (e.target as Element | null)?.closest?.("a");
+      if (!a || (a.target && a.target !== "_self") || a.hasAttribute("download")) return;
+      const raw = a.getAttribute("href") ?? "";
+      if (!raw.startsWith("/") || raw.startsWith("//")) return;
+      e.preventDefault();
+      navigate(raw);
+    };
+    addEventListener("popstate", on);
+    addEventListener("ps:navigate", on);
+    document.addEventListener("click", click);
+    return () => { removeEventListener("popstate", on); removeEventListener("ps:navigate", on); document.removeEventListener("click", click); };
   }, []);
   return route;
 }
 
 export const href = {
-  home: "#/",
-  section: (id: string) => `#/home/${id}`,
-  terminal: (id: string) => `#/t/${encodeURIComponent(id)}`,
-  leaderboard: "#/leaderboard",
-  markets: "#/markets",
-  buybacks: "#/buybacks",
-  docs: (slug = "introduction") => `#/docs/${slug}`,
+  home: "/",
+  section: (id: string) => `/home/${id}`,
+  terminal: (id: string) => `/t/${encodeURIComponent(id)}`,
+  leaderboard: "/leaderboard",
+  markets: "/markets",
+  buybacks: "/buybacks",
+  docs: (slug = "introduction") => `/docs/${slug}`,
 };
 
 // ---------------- formatting ----------------
@@ -221,7 +249,7 @@ export function TopBar({ route }: { route: Route }) {
           <a style={{ ["--d" as string]: ".12s" }} href={href.buybacks} aria-current={route.page === "buybacks" ? "page" : undefined}>Buybacks</a>
           <a style={{ ["--d" as string]: ".2s" }} href={href.docs()} aria-current={route.page === "docs" ? "page" : undefined}>Docs</a>
         </nav>
-        <form className="search" role="search" onSubmit={(e) => { e.preventDefault(); if (q.trim()) location.hash = href.terminal(q.trim().toLowerCase().replace(/^\$/, "").split(" ")[0]!); }}>
+        <form className="search" role="search" onSubmit={(e) => { e.preventDefault(); if (q.trim()) navigate(href.terminal(q.trim().toLowerCase().replace(/^\$/, "").split(" ")[0]!)); }}>
           <Icon name="search" size={18} />
           <label className="sr" htmlFor="q">Search people or tickers</label>
           <input ref={input} id="q" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search" />
