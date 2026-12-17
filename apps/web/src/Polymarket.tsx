@@ -70,7 +70,12 @@ function lines(m: PMarket): Line[] {
   const now = Math.floor(Date.now() / 1000);
   return charted(m)
     .filter((o) => o.history && o.history.length > 1)
-    .map((o) => ({ name: o.name, color: o.color, pts: [...o.history!, [now, o.prob] as [number, number]] }));
+    .map((o) => {
+      const last = o.history![o.history!.length - 1]!;
+      // Extend to "now" only when the series stops short (quiet markets); otherwise it already ends at the latest tick.
+      const pts = now - last[0] > 3 * 3600 ? [...o.history!, [now, o.prob] as [number, number]] : o.history!;
+      return { name: o.name, color: o.color, pts };
+    });
 }
 
 function domain(ls: Line[], pad: number): [number, number, number, number] {
