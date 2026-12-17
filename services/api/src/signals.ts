@@ -215,12 +215,26 @@ export function polymarket(query: string, limit = 6): Promise<Market[]> {
       });
     }
     const top = out.sort((a, b) => b.volume24hUsd - a.volume24hUsd || b.volumeUsd - a.volumeUsd).slice(0, limit);
+    // Search results can omit token ids; the event record has them.
+    await Promise.all(top.map(async (m) => {
+      if (m.outcomes.every((o) => o.token)) return;
+      const slug = m.url.split("/event/")[1];
+      const ev = await cached(`pme:${slug}`, 30 * 60_000, () => getJson<GammaEvent[]>(`https://gamma-api.polymarket.com/events?slug=${encodeURIComponent(slug ?? "")}`))
+        .catch((e) => { console.warn("polymarket event", slug, String(e)); return [] as GammaEvent[]; });
+      const mk = (ev[0]?.markets ?? []).filter((x) => !x.closed && x.active !== false);
+      if (mk.length === 1) {
+        const toks = parseArr(mk[0]!.clobTokenIds);
+        m.outcomes.forEach((o, i) => { o.token ??= toks[i]; });
+      } else {
+        for (const o of m.outcomes) o.token ??= parseArr(mk.find((x) => (x.groupItemTitle || x.question) === o.name)?.clobTokenIds)[0];
+      }
+    }));
     // Seven days of odds for the outcomes we draw: Yes on a binary market, the top three otherwise.
     await Promise.all(top.flatMap((m) => {
       const binary = m.outcomes.length === 2 && /^yes$/i.test(m.outcomes[0]!.name);
       return (binary ? m.outcomes.slice(0, 1) : m.outcomes.slice(0, 3)).map(async (o) => {
         if (!o.token) return;
-        const h = await oddsHistory(o.token).catch(() => null);
+        const h = await oddsHistory(o.token).catch((e) => { console.warn("polymarket history", String(e)); return null; });
         if (h && h.length > 1) {
           o.history = h;
           o.change7d = Math.round((o.prob - h[0]![1]) * 1000) / 10; // points
