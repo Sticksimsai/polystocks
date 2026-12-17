@@ -5,13 +5,12 @@ import { avatarStyle, initials } from "./avatar";
 
 // ---------------- routing (hash based: works on any static host) ----------------
 
-export type Route = { page: "home"; anchor?: string } | { page: "terminal"; id: string } | { page: "leaderboard" } | { page: "brand" } | { page: "markets" } | { page: "buybacks" } | { page: "docs"; slug: string; anchor?: string };
+export type Route = { page: "home"; anchor?: string } | { page: "terminal"; id: string } | { page: "leaderboard" } | { page: "markets" } | { page: "buybacks" } | { page: "docs"; slug: string; anchor?: string };
 
 function parse(hash: string): Route {
   const h = hash.replace(/^#\/?/, "");
   if (h.startsWith("t/")) return { page: "terminal", id: decodeURIComponent(h.slice(2)) };
   if (h === "leaderboard") return { page: "leaderboard" };
-  if (h === "brand") return { page: "brand" };
   if (h === "markets") return { page: "markets" };
   if (h === "buybacks") return { page: "buybacks" };
   if (h === "docs" || h.startsWith("docs/")) {
@@ -45,7 +44,6 @@ export const href = {
   section: (id: string) => `#/home/${id}`,
   terminal: (id: string) => `#/t/${encodeURIComponent(id)}`,
   leaderboard: "#/leaderboard",
-  brand: "#/brand",
   markets: "#/markets",
   buybacks: "#/buybacks",
   docs: (slug = "introduction") => `#/docs/${slug}`,
@@ -222,7 +220,6 @@ export function TopBar({ route }: { route: Route }) {
           <a style={{ ["--d" as string]: ".1s" }} href={href.section("wire")}>Live wire</a>
           <a style={{ ["--d" as string]: ".12s" }} href={href.buybacks} aria-current={route.page === "buybacks" ? "page" : undefined}>Buybacks</a>
           <a style={{ ["--d" as string]: ".2s" }} href={href.docs()} aria-current={route.page === "docs" ? "page" : undefined}>Docs</a>
-          <a style={{ ["--d" as string]: ".25s" }} href={href.brand} aria-current={route.page === "brand" ? "page" : undefined}>Brand</a>
         </nav>
         <form className="search" role="search" onSubmit={(e) => { e.preventDefault(); if (q.trim()) location.hash = href.terminal(q.trim().toLowerCase().replace(/^\$/, "").split(" ")[0]!); }}>
           <Icon name="search" size={18} />
@@ -308,8 +305,8 @@ export function Footer() {
   const cols: [string, [string, string][]][] = [
     ["Product", [["Markets", href.markets], ["Buybacks", href.buybacks], ["Live wire", href.section("wire")], ["Leaderboard", href.leaderboard], ["How it works", href.section("how")]]],
     ["Learn", [["Introduction", href.docs("introduction")], ["Fees", href.docs("fees")], ["The AI trader", href.docs("ai-trader")], ["Risk limits", href.docs("risk")], ["Buybacks & burns", href.docs("buybacks")]]],
-    ["Build", [["API reference", href.docs("api")], ["Data models", href.docs("data-models")], ["Architecture", href.docs("architecture")], ["GitHub", "https://github.com/Sticksimsai/polystocks"]]],
-    ["More", [["FAQ", href.docs("faq")], ["Risks", href.docs("risks")], ["Brand", href.brand], ["X (@UsePopStock)", X_URL]]],
+    ["Build", [["API reference", href.docs("api")], ["Data models", href.docs("data-models")], ["Architecture", href.docs("architecture")]]],
+    ["More", [["FAQ", href.docs("faq")], ["Risks", href.docs("risks")], ["X (@UsePopStock)", X_URL]]],
   ];
   return (
     <footer className="foot">

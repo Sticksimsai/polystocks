@@ -2,7 +2,6 @@ import { StrictMode, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import Home from "./pages/Home";
 import Leaderboard from "./pages/Leaderboard";
-import Brand from "./pages/Brand";
 import { applyFont, currentFontId } from "./fonts";
 import Terminal from "./pages/Terminal";
 import MarketsPage from "./pages/MarketsPage";
@@ -20,7 +19,7 @@ function App() {
   useEffect(() => {
     document.title = route.page === "terminal"
       ? `$${route.id.toUpperCase()} · Popstock`
-      : route.page === "leaderboard" ? "Leaderboard · Popstock" : route.page === "brand" ? "Brand · Popstock" : route.page === "markets" ? "Markets · Popstock" : route.page === "buybacks" ? "Buybacks · Popstock" : route.page === "docs" ? "Docs · Popstock" : "Popstock: trade the people moving the markets";
+      : route.page === "leaderboard" ? "Leaderboard · Popstock" : route.page === "markets" ? "Markets · Popstock" : route.page === "buybacks" ? "Buybacks · Popstock" : route.page === "docs" ? "Docs · Popstock" : "Popstock: trade the people moving the markets";
   }, [route]);
 
   // Cursor spotlight + gentle tilt on cards (one listener for the whole app).
@@ -66,7 +65,6 @@ function App() {
         {route.page === "markets" && <MarketsPage />}
         {route.page === "buybacks" && <Buybacks />}
         {route.page === "docs" && <Docs slug={route.slug} />}
-        {route.page === "brand" && <Brand />}
       </main>
       {route.page !== "docs" && <div className="page"><Footer /></div>}
     </>
